@@ -35,12 +35,21 @@ and a trade builder that picks strikes by delta. There is no price chart, by des
 | Vol signal | Fixed rules that score whether *options* are rich (sell premium) or cheap (buy premium), with every rule's reasoning shown |
 | Event | Implied earnings move backed out of the term structure, plus pre/post-event IV and the post-event straddle |
 
-**Scanner (key `2`)**: a sortable watchlist table (IV30, IVR, IV/HV, HV30, IV percentile, expected move, RR25, term slope,
-earnings, signal) with presets for indexes, mega caps, high-IV names and macro ETFs.
+**Scanner (key `2`)**: a sortable table (IV30, IVR, IV/HV, HV30, IV percentile, expected move, RR25, term slope,
+earnings, signal). Browse the 15 hosted groups (indexes, sectors, macro, mega caps, semis, software, high IV and more) or your own lists.
+
+**Watchlist builder**: make as many named lists as you like.
+- **Add tickers:** type a ticker or company name (it autocompletes), paste a batch (`SPY, QQQ NVDA …`), or add a whole group in one click.
+- **From a snapshot:** star a ticker with the ★ button to add it to your current list.
+- **Manage lists:** rename, duplicate, clear or delete a list, and remove rows straight from the table.
+- **Save a group:** turn any hosted group into your own editable list with **SAVE AS MY LIST**.
+- **Share:** **SHARE LINK** copies a URL that rebuilds the list for whoever opens it.
+
+Lists are saved in your browser, so no account is needed.
 
 **Vol regime strip**: VIX9D, VIX, VIX3M and VVIX, plus the VIX/VIX3M ratio (contango = calm, backwardation = stress).
 
-**Command bar**: `NVDA` opens a snapshot, `+COIN HOOD` adds to the watchlist, `-TLT` removes, `SCAN` scans everything.
+**Command bar**: `NVDA` opens a snapshot, `+COIN HOOD` adds to your current list, `-TLT` removes, `SCAN` rescans.
 Hotkeys: `/` command, `1`/`2` views, `R` refresh, `A` auto-refresh every 60s, `Esc` leave a field.
 
 The vol signal says nothing about which way a stock will move. IV measures how big a move is expected, not its direction.

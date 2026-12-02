@@ -104,6 +104,29 @@ svg text { font: 9.5px var(--mono); fill: var(--dim); }
 .statusbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; gap: 16px; padding: 4px 12px;
   background: var(--head); border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim); overflow-x: auto; white-space: nowrap; }
 .statusbar kbd { font-family: inherit; color: var(--amber); }
+.srcrow, .brow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.lbl { font-size: 9.5px; color: var(--dim); letter-spacing: .14em; min-width: 92px; }
+.lbl.gap { min-width: 0; margin-left: 10px; }
+.brow .lbl { min-width: 46px; }
+.srcrow input, .brow input { background: #000; border: 1px solid var(--line2); padding: 5px 8px; outline: 0; text-transform: uppercase; width: 150px; }
+.srcrow input:focus, .brow input:focus { border-color: var(--amber); }
+.brow input.wide { width: 260px; }
+.btn.ul { color: var(--iv); border-color: rgba(63, 208, 255, .35); }
+.btn.ul.pri { background: var(--iv); border-color: var(--iv); color: #000; }
+.btn.ul .cnt { opacity: .6; margin-left: 2px; }
+.btn.danger:hover { border-color: var(--down); color: var(--down); }
+.wlb { margin-bottom: 10px; border-color: rgba(63, 208, 255, .35); }
+.wlb .ph { color: var(--iv); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 4px; }
+.chip { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--line2); padding: 3px 8px; background: #000; }
+.chip b { color: var(--amber); font-weight: 500; }
+.chip a { color: var(--faint); cursor: pointer; }
+.chip a:hover { color: var(--down); }
+.toast { color: var(--up); font-size: 11px; }
+.star { background: transparent; border: 1px solid var(--line2); color: var(--dim); cursor: pointer; padding: 2px 8px; font: 500 10px var(--mono);
+  letter-spacing: .06em; margin-left: 10px; vertical-align: 5px; }
+.star:hover { border-color: var(--amber); color: var(--amber); }
+.star.on { background: var(--amber); border-color: var(--amber); color: #000; }
 .regime, .statusbar { scrollbar-width: none; }
 .regime::-webkit-scrollbar, .statusbar::-webkit-scrollbar { display: none; }
 .scroll { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
@@ -119,7 +142,7 @@ svg text { font: 9.5px var(--mono); fill: var(--dim); }
 <header class="topbar">
   <div class="brand">IV SCANNER<small>PRO · v2</small></div>
   <form class="cmd" id="cmdf" autocomplete="off">
-    <b>&gt;</b><input id="cmd" spellcheck="false" placeholder="ticker · +TKR adds to watchlist · SCAN · press / to focus">
+    <b>&gt;</b><input id="cmd" spellcheck="false" placeholder="ticker · +TKR / -TKR edits your list · SCAN · press / to focus">
   </form>
   <span class="mode" id="mode">…</span>
   <nav class="tabs">
@@ -177,10 +200,13 @@ const state = {
   updated: null,
   auto: store.get("ivp-auto", false),
   builder: { struct: "strangle", delta: 16, wing: 2, exp: null },
-  watch: store.get("ivp-watch", DEFAULT_WATCH),
+  // user watchlists: { NAME: [tickers] }, saved in this browser (v2.0 single list migrates in)
+  lists: store.get("ivp-lists", null) || { "MY WATCHLIST": store.get("ivp-watch", DEFAULT_WATCH) },
+  view: null,          // what the scanner shows: { kind: "list" | "group", name }
+  target: store.get("ivp-target", null),   // the list that ★ and +TKR add to
+  editing: false,
   scan: {},
   sort: store.get("ivp-sort", { key: "ivhv", dir: -1 }),
-  group: "ALL",
   filter: "",
 };
 
@@ -208,7 +234,7 @@ async function detectMode() {
 function fetchTicker(t) {
   if (state.mode === "live") return getJSON("api/iv?t=" + encodeURIComponent(t));
   if (!state.manifest.tickers.includes(t))
-    return Promise.reject(new Error(`${t} isn't in the hosted watchlist. Hosted tickers: ${state.manifest.tickers.join(" ")}. Run the app locally for any ticker.`));
+    return Promise.reject(new Error(`${t} isn't one of the ${state.manifest.tickers.length} hosted tickers (see the scanner). Run the app locally for any ticker.`));
   return getJSON("data/" + encodeURIComponent(t) + ".json");
 }
 const fetchMarket = () => getJSON(state.mode === "live" ? "api/market" : "data/market.json");
@@ -237,13 +263,12 @@ function setTab(t) {
   if (t === "scan") {
     renderScanCtrl();
     renderScanTable();
-    if (state.mode === "static") loadScanSummary();
-    else state.watch.filter((x) => !state.scan[x]).forEach(scanOne);  // fetch anything not loaded yet
+    ensureLoaded(sourceTickers());  // fetch anything not loaded yet
   }
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
 
-const parseTickers = (s) => s.split(/[\s,]+/).map((x) => x.replace(/[^A-Z0-9.\-^=]/g, "")).filter(Boolean).slice(0, 40);
+const parseTickers = (s) => [...new Set(s.split(/[\s,;]+/).map((x) => x.replace(/[^A-Z0-9.\-^=]/g, "")).filter(Boolean))].slice(0, 300);
 
 $("#cmdf").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -254,10 +279,11 @@ $("#cmdf").addEventListener("submit", (e) => {
 });
 function runCommand(raw) {
   if (raw === "SCAN") { setTab("scan"); scanAll(); return; }
-  if (raw.startsWith("+")) { const ts = parseTickers(raw.slice(1)); addWatch(ts); setTab("scan"); ts.forEach(scanOne); return; }
-  if (raw.startsWith("-")) { removeWatch(parseTickers(raw.slice(1))); setTab("scan"); return; }
+  const showTarget = () => { state.view = { kind: "list", name: targetList() }; setTab("scan"); };
+  if (raw.startsWith("+")) { addToList(targetList(), parseTickers(raw.slice(1))); return showTarget(); }
+  if (raw.startsWith("-")) { removeFromList(targetList(), parseTickers(raw.slice(1))); return showTarget(); }
   const ts = parseTickers(raw);
-  if (ts.length > 1) { addWatch(ts); setTab("scan"); ts.forEach(scanOne); }
+  if (ts.length > 1) { addToList(targetList(), ts); showTarget(); }
   else if (ts.length === 1) loadTicker(ts[0]);
 }
 
@@ -304,7 +330,7 @@ function renderSnap(d) {
 
   $("#snap").innerHTML = `
     <div class="board">
-      <div class="cell sym"><div class="k">${esc(d.name || "")}</div><div class="v">${esc(d.ticker)}</div>
+      <div class="cell sym"><div class="k">${esc(d.name || "")}</div><div class="v">${esc(d.ticker)}${starButton(d.ticker)}</div>
         <div class="s">${money(d.spot)} · ${esc(d.asof)} · r ${pct(d.rate, 2)}</div></div>
       <div class="cell big"><div class="k">IV 30D</div><div class="v">${pct(d.iv30)}</div><div class="s">90D ${pct(d.iv90)}</div></div>
       <div class="cell"><div class="k">IV Rank · Pctl</div>
@@ -344,6 +370,20 @@ function renderSnap(d) {
   renderBuilder();
 }
 
+function starButton(t) {
+  const name = targetList();
+  const on = (state.lists[name] || []).includes(t);
+  return `<button class="star ${on ? "on" : ""}" data-star="${esc(t)}" title="${on ? "Remove from" : "Add to"} ${esc(name)}">${on ? "★" : "☆"} ${esc(name)}</button>`;
+}
+$("#snap").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-star]");
+  if (!b) return;
+  ev.stopPropagation();
+  const t = b.dataset.star, name = targetList();
+  if ((state.lists[name] || []).includes(t)) removeFromList(name, [t]);
+  else addToList(name, [t]);
+  b.outerHTML = starButton(t);
+});
 function surfaceTable(d) {
   const keys = ["p10", "p25", "atm_iv", "c25", "c10"];
   const vals = d.term.flatMap((e) => keys.map((k) => e[k])).filter(ok);
@@ -600,40 +640,148 @@ function scanVal(t, k) {
   }
   return null;
 }
+/* ------------------------------------------------------------ watchlists */
+// Built-in groups (hosted sectors, or presets locally) plus the user's own named lists.
+function groupsAvail() {
+  if (state.mode === "static") return { ALL: state.manifest.tickers, ...(state.manifest.groups || {}) };
+  return PRESETS;
+}
+function listNames() { return Object.keys(state.lists); }
+function saveLists() { store.set("ivp-lists", state.lists); store.set("ivp-view-" + state.mode, state.view); store.set("ivp-target", state.target); }
+function targetList() {
+  if (!state.lists[state.target]) state.target = listNames()[0];
+  return state.target;
+}
+function sourceTickers() {
+  if (state.view.kind === "list") return state.lists[state.view.name] || [];
+  return groupsAvail()[state.view.name] || [];
+}
 function visibleTickers() {
-  let list = state.watch;
-  if (state.mode === "static" && state.group !== "ALL") list = (state.manifest.groups || {})[state.group] || [];
+  let list = sourceTickers();
   const q = state.filter;
   if (q) list = list.filter((t) => t.includes(q) || ((state.scan[t] && state.scan[t].d && state.scan[t].d.name) || "").toUpperCase().includes(q));
   return list;
 }
+function ensureLoaded(tickers) {
+  if (state.mode === "static") loadScanSummary();
+  else tickers.filter((x) => !state.scan[x]).forEach(scanOne);
+}
+function setView(kind, name) {
+  state.view = { kind, name };
+  if (kind === "list") state.target = name;
+  state.filter = "";
+  saveLists();
+  renderScanCtrl();
+  renderScanTable();
+  ensureLoaded(sourceTickers());
+}
+function addToList(name, ts) {
+  const hosted = state.mode === "static" ? new Set(state.manifest.tickers) : null;
+  const list = state.lists[name] || (state.lists[name] = []);
+  const added = [], skipped = [];
+  ts.forEach((t) => {
+    if (hosted && !hosted.has(t)) { skipped.push(t); return; }
+    if (!list.includes(t)) { list.push(t); added.push(t); }
+  });
+  saveLists();
+  if (state.mode === "live") added.forEach(scanOne);
+  flash(skipped.length ? `Added ${added.length}. Not in the hosted set: ${skipped.join(" ")} (run locally for any ticker)` :
+    `Added ${added.length} to ${name}`);
+  return added;
+}
+function removeFromList(name, ts) {
+  if (!state.lists[name]) return;
+  state.lists[name] = state.lists[name].filter((t) => !ts.includes(t));
+  saveLists();
+}
+let flashMsg = "", flashTimer = null;
+function flash(msg) {
+  flashMsg = msg;
+  const el = $("#flash");
+  if (el) el.textContent = msg;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { flashMsg = ""; const e = $("#flash"); if (e) e.textContent = ""; }, 5000);
+}
+function shareLink(name) {
+  const u = new URL(location.href);
+  u.search = "";
+  u.searchParams.set("view", "scan");
+  u.searchParams.set("wl", name + ":" + (state.lists[name] || []).join(","));
+  return u.toString();
+}
+
 function renderScanCtrl() {
-  const live = state.mode === "live";
-  const groups = live ? [] : ["ALL", ...Object.keys(state.manifest.groups || {})];
-  $("#scanctrl").innerHTML = live ? `
-    <button class="btn pri" data-act="scan">SCAN WATCHLIST</button>
-    ${Object.keys(PRESETS).map((p) => `<button class="btn" data-preset="${p}">${p}</button>`).join("")}
-    <form id="addf"><input id="addt" placeholder="+ ADD TICKER" spellcheck="false"></form>
-    <span class="dim" id="scancount"></span>` : `
-    ${groups.map((g) => `<button class="btn ${g === state.group ? "pri" : ""}" data-group="${esc(g)}">${esc(g.toUpperCase())}</button>`).join("")}
-    <input id="scanfilter" placeholder="FILTER" spellcheck="false" value="${esc(state.filter)}">
-    <span class="dim" id="scancount"></span>
-    <span class="dim">Hosted snapshot · ${esc(state.manifest.generated || "—")} · run locally to scan any ticker</span>`;
+  const v = state.view;
+  const groups = Object.keys(groupsAvail());
+  const isList = v.kind === "list";
+  const known = state.mode === "static" ? state.manifest.tickers : Object.keys(state.scan);
+  const names = Object.fromEntries(Object.entries(state.scan).map(([t, s]) => [t, (s.d && s.d.name) || ""]));
+  let html = `
+    <div class="srcrow"><span class="lbl">MY LISTS</span>
+      ${listNames().map((n) => `<button class="btn ul ${isList && v.name === n ? "pri" : ""}" data-list="${esc(n)}">${esc(n)} <span class="cnt">${state.lists[n].length}</span></button>`).join("")}
+      <button class="btn" data-act="newlist">+ NEW LIST</button>
+    </div>
+    <div class="srcrow"><span class="lbl">${state.mode === "static" ? "HOSTED GROUPS" : "PRESETS"}</span>
+      ${groups.map((g) => `<button class="btn ${!isList && v.name === g ? "pri" : ""}" data-group="${esc(g)}">${esc(g.toUpperCase())}</button>`).join("")}
+    </div>
+    <div class="srcrow">
+      <button class="btn pri" data-act="scan">${state.mode === "static" ? "RELOAD" : "SCAN"}</button>
+      ${isList ? `<button class="btn ${state.editing ? "pri" : ""}" data-act="edit">${state.editing ? "DONE EDITING" : "EDIT LIST"}</button>
+        <button class="btn" data-act="share">SHARE LINK</button>` : `<button class="btn" data-act="saveas">SAVE AS MY LIST</button>`}
+      <input id="scanfilter" placeholder="FILTER" spellcheck="false" value="${esc(state.filter)}">
+      <span class="dim" id="scancount"></span>
+      <span class="toast" id="flash">${esc(flashMsg)}</span>
+    </div>`;
+  if (isList && state.editing) {
+    const cur = state.lists[v.name] || [];
+    html += `
+    <div class="panel wlb">
+      <div class="ph"><span>Watchlist builder</span><em>${state.mode === "static" ? `pick from ${state.manifest.tickers.length} hosted tickers · run locally for any symbol` : "any optionable ticker"}</em></div>
+      <div class="pb">
+        <div class="brow">
+          <span class="lbl">NAME</span><input id="wlname" value="${esc(v.name)}" spellcheck="false" maxlength="24">
+          <button class="btn" data-act="rename">RENAME</button>
+          <button class="btn" data-act="dup">DUPLICATE</button>
+          <button class="btn" data-act="clear">CLEAR</button>
+          <button class="btn danger" data-act="delete">DELETE LIST</button>
+        </div>
+        <form class="brow" id="wladd">
+          <span class="lbl">ADD</span><input id="wlsym" list="wlsyms" placeholder="TICKER OR NAME" spellcheck="false" autocomplete="off">
+          <button class="btn pri">ADD</button>
+          <span class="lbl gap">PASTE</span><input id="wlpaste" class="wide" placeholder="SPY, QQQ NVDA TSLA …" spellcheck="false">
+          <button class="btn" type="button" data-act="paste">ADD ALL</button>
+        </form>
+        <datalist id="wlsyms">${known.map((t) => `<option value="${esc(t)}">${esc(names[t] || "")}</option>`).join("")}</datalist>
+        <div class="brow"><span class="lbl">ADD GROUP</span>
+          ${groups.filter((g) => g !== "ALL").map((g) => `<button class="btn" data-addgroup="${esc(g)}">+ ${esc(g.toUpperCase())}</button>`).join("")}
+        </div>
+        <div class="chips">${cur.length ? cur.map((t) => `<span class="chip"><b>${esc(t)}</b><a data-chiprm="${esc(t)}" title="Remove">✕</a></span>`).join("") : '<span class="dim">Empty list: add tickers above, paste a batch, or add a whole group.</span>'}</div>
+      </div>
+    </div>`;
+  }
+  $("#scanctrl").innerHTML = html;
   const sf = $("#scanfilter");
-  if (sf) sf.addEventListener("input", () => { state.filter = sf.value.trim().toUpperCase(); renderScanTable(); });
-  const f = $("#addf");
-  if (f) f.addEventListener("submit", (e) => {
+  sf.addEventListener("input", () => { state.filter = sf.value.trim().toUpperCase(); renderScanTable(); });
+  const af = $("#wladd");
+  if (af) af.addEventListener("submit", (e) => {
     e.preventDefault();
-    const ts = parseTickers($("#addt").value.toUpperCase());
-    $("#addt").value = "";
-    addWatch(ts);
-    ts.forEach(scanOne);
+    let raw = $("#wlsym").value.trim().toUpperCase();
+    // typing a company name works too: match it against the names we have
+    if (raw && !known.includes(raw)) {
+      const hit = Object.entries(names).find(([, n]) => n && n.toUpperCase().includes(raw));
+      if (hit) raw = hit[0];
+    }
+    addToList(v.name, parseTickers(raw));
+    renderScanCtrl();
+    renderScanTable();
+    $("#wlsym").focus();
   });
 }
 function renderScanTable() {
   if (state.tab !== "scan") return;
   const { key, dir } = state.sort;
   const vis = visibleTickers();
+  const isList = state.view.kind === "list";
   const list = vis.slice().sort((a, b) => {
     const va = scanVal(a, key), vb = scanVal(b, key);
     if (va == null && vb == null) return 0;
@@ -644,19 +792,24 @@ function renderScanTable() {
   const done = vis.filter((t) => state.scan[t] && state.scan[t].d).length;
   const cnt = $("#scancount");
   if (cnt) cnt.textContent = state.mode === "static" ? `${vis.length} symbols` : `${done}/${vis.length} loaded`;
-  const head = COLS.map(([k, l]) => `<th data-sort="${k}" class="${k === key ? "sorted" : ""}">${l}${k === key ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + (state.mode === "live" ? "<th></th>" : "");
+  const head = COLS.map(([k, l]) => `<th data-sort="${k}" class="${k === key ? "sorted" : ""}">${l}${k === key ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + (isList ? "<th></th>" : "");
+  if (!list.length) {
+    $("#scantable").innerHTML = `<div class="msg" style="padding:20px 12px">${isList ? "This list is empty. Hit EDIT LIST to add tickers." : "Nothing to show."}</div>`;
+    return;
+  }
   const rows = list.map((t) => {
     const st = state.scan[t] || {};
     const d = st.d;
-    const rm = state.mode === "live" ? `<td><a href="#" class="rm" data-rm="${esc(t)}" title="Remove">✕</a></td>` : "";
+    const rm = isList ? `<td><a href="#" class="rm" data-rm="${esc(t)}" title="Remove from list">✕</a></td>` : "";
     if (!d) {
       const msg = st.status === "err" ? `<span class="neg">${esc(st.err)}</span>` : st.status === "loading" ? '<span class="blink">loading</span>' : "—";
       return `<tr data-t="${esc(t)}"><td class="amb">${esc(t)}</td><td colspan="${COLS.length - 1}" style="text-align:left">${msg}</td>${rm}</tr>`;
     }
     const v = (k) => scanVal(t, k);
     const ratio = v("ivhv"), sig = d.signal;
+    const stale = d.stale ? ' <span class="tag dim" title="Last good snapshot; the latest refresh failed">STALE</span>' : "";
     return `<tr data-t="${esc(t)}" style="${st.status === "loading" ? "opacity:.55" : ""}">
-      <td class="amb">${esc(t)}</td><td>${money(v("last"))}</td><td class="ivc">${pct(v("iv"))}</td>
+      <td class="amb">${esc(t)}${stale}</td><td>${money(v("last"))}</td><td class="ivc">${pct(v("iv"))}</td>
       <td>${v("ivr") == null ? `<span class="dim">${d.history.days}/20d</span>` : Math.round(v("ivr") * 100)}</td>
       <td class="${ratio > 1.1 ? "hot" : ratio < 0.9 ? "cold" : ""}">${ok(ratio) ? ratio.toFixed(2) : "—"}</td>
       <td>${pct(v("hv"))}</td><td>${ok(v("pctl")) ? Math.round(v("pctl") * 100) : "—"}</td>
@@ -667,35 +820,84 @@ function renderScanTable() {
   }).join("");
   $("#scantable").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
+function uniqueName(base) {
+  let n = base, i = 2;
+  while (state.lists[n]) n = `${base} ${i++}`;
+  return n;
+}
 $("#scan").addEventListener("click", (ev) => {
-  const a = ev.target.closest("[data-act],[data-preset],[data-rm],th[data-sort],tr[data-t]");
+  const a = ev.target.closest("[data-act],[data-list],[data-group],[data-addgroup],[data-chiprm],[data-rm],th[data-sort],tr[data-t]");
   if (!a) return;
-  if (a.dataset.act === "scan") return scanAll();
-  if (a.dataset.group) { state.group = a.dataset.group; renderScanCtrl(); return renderScanTable(); }
-  if (a.dataset.preset) { state.watch = PRESETS[a.dataset.preset].slice(); store.set("ivp-watch", state.watch); renderScanTable(); return scanAll(); }
-  if (a.dataset.rm) { ev.preventDefault(); return removeWatch([a.dataset.rm]); }
-  if (a.dataset.sort) {
-    const k = a.dataset.sort;
+  const ds = a.dataset, v = state.view;
+  if (ds.list) return setView("list", ds.list);
+  if (ds.group) { state.editing = false; return setView("group", ds.group); }
+  if (ds.addgroup) { addToList(v.name, groupsAvail()[ds.addgroup] || []); renderScanCtrl(); return renderScanTable(); }
+  if (ds.chiprm) { removeFromList(v.name, [ds.chiprm]); renderScanCtrl(); return renderScanTable(); }
+  if (ds.rm) { ev.preventDefault(); removeFromList(v.name, [ds.rm]); renderScanCtrl(); return renderScanTable(); }
+  switch (ds.act) {
+    case "scan": return scanAll();
+    case "edit": state.editing = !state.editing; return renderScanCtrl();
+    case "newlist": {
+      const n = uniqueName("LIST " + (listNames().length + 1));
+      state.lists[n] = [];
+      state.editing = true;
+      setView("list", n);
+      const el = $("#wlsym");
+      if (el) el.focus();
+      return;
+    }
+    case "saveas": {
+      const n = uniqueName(v.name.toUpperCase());
+      state.lists[n] = sourceTickers().slice();
+      flash(`Saved ${state.lists[n].length} tickers as ${n}`);
+      return setView("list", n);
+    }
+    case "rename": {
+      const nn = ($("#wlname").value || "").trim().toUpperCase().slice(0, 24);
+      if (!nn || nn === v.name) return;
+      if (state.lists[nn]) return flash(`A list named ${nn} already exists`);
+      // rebuild so the renamed list keeps its position
+      state.lists = Object.fromEntries(Object.entries(state.lists).map(([k, val]) => [k === v.name ? nn : k, val]));
+      return setView("list", nn);
+    }
+    case "dup": {
+      const n = uniqueName(v.name + " COPY");
+      state.lists[n] = state.lists[v.name].slice();
+      return setView("list", n);
+    }
+    case "clear":
+      if (!confirm(`Remove all ${state.lists[v.name].length} tickers from ${v.name}?`)) return;
+      state.lists[v.name] = [];
+      saveLists(); renderScanCtrl(); return renderScanTable();
+    case "delete": {
+      if (!confirm(`Delete the list ${v.name}? This can't be undone.`)) return;
+      delete state.lists[v.name];
+      if (!listNames().length) state.lists["MY WATCHLIST"] = [];
+      state.editing = false;
+      return setView("list", listNames()[0]);
+    }
+    case "paste":
+      addToList(v.name, parseTickers(($("#wlpaste").value || "").toUpperCase()));
+      renderScanCtrl(); return renderScanTable();
+    case "share": {
+      const link = shareLink(v.name);
+      const copied = () => flash("Share link copied. Anyone who opens it gets this list.");
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(copied, () => prompt("Copy this link:", link));
+      else prompt("Copy this link:", link);
+      return;
+    }
+  }
+  if (ds.sort) {
+    const k = ds.sort;
     state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === "sym" ? 1 : -1) };
     store.set("ivp-sort", state.sort);
     return renderScanTable();
   }
-  if (a.dataset.t && state.scan[a.dataset.t] && state.scan[a.dataset.t].d) {
+  if (ds.t && state.scan[ds.t] && state.scan[ds.t].d) {
     state.data = null;
-    loadTicker(a.dataset.t);
+    loadTicker(ds.t);
   }
 });
-function addWatch(ts) {
-  if (state.mode !== "live") return;
-  ts.forEach((t) => { if (!state.watch.includes(t)) state.watch.push(t); });
-  store.set("ivp-watch", state.watch);
-  renderScanTable();
-}
-function removeWatch(ts) {
-  state.watch = state.watch.filter((t) => !ts.includes(t));
-  store.set("ivp-watch", state.watch);
-  renderScanTable();
-}
 const queue = [];
 let active = 0;
 function scanOne(t) {
@@ -720,7 +922,7 @@ async function loadScanSummary(force = false) {
   // hosted mode: one compact file for the whole table instead of one request per ticker
   if (summaryLoaded && !force) return;
   summaryLoaded = true;
-  $("#scancount") && ($("#scancount").textContent = "loading…");
+  if ($("#scancount")) $("#scancount").textContent = "loading…";
   try {
     const s = await getJSON("data/scan.json");
     s.rows.forEach((row) => {
@@ -730,14 +932,15 @@ async function loadScanSummary(force = false) {
     state.updated = new Date();
   } catch (e) {
     summaryLoaded = false;
-    state.watch.forEach((t) => { state.scan[t] = { status: "err", err: "Couldn't load the hosted scan: " + e.message }; });
+    sourceTickers().forEach((t) => { state.scan[t] = { status: "err", err: "Couldn't load the hosted scan: " + e.message }; });
   }
+  if (state.tab === "scan") renderScanCtrl();
   renderScanTable();
   status();
 }
 function scanAll() {
   if (state.mode === "static") return loadScanSummary(true);
-  state.watch.forEach(scanOne);
+  sourceTickers().forEach(scanOne);
 }
 
 /* ------------------------------------------------------------ market strip */
@@ -803,12 +1006,39 @@ setInterval(() => { if (state.auto) refresh(); }, 60000);
 (async function boot() {
   status();
   await detectMode();
-  if (state.mode === "static") state.watch = state.manifest.tickers.slice();
   loadMarket();
   const params = new URLSearchParams(location.search);
-  const q = (params.get("t") || "").toUpperCase();
-  await loadTicker(parseTickers(q)[0] || (state.mode === "static" ? state.watch[0] : "SPY") || "SPY");
-  if (params.get("view") === "scan") setTab("scan");
+
+  // where the scanner opens: last view in this mode, else all hosted tickers / your first list
+  const saved = store.get("ivp-view-" + state.mode, null);
+  const validView = (v) => v && (v.kind === "list" ? state.lists[v.name] : groupsAvail()[v.name]);
+  state.view = validView(saved) ? saved : state.mode === "static" ? { kind: "group", name: "ALL" } : { kind: "list", name: listNames()[0] };
+  targetList();
+
+  // shared watchlist link: ?wl=NAME:T1,T2,...
+  const wl = params.get("wl");
+  let openScan = params.get("view") === "scan";
+  if (wl) {
+    const [rawName, rawTickers = ""] = wl.includes(":") ? wl.split(/:(.*)/s) : ["SHARED", wl];
+    const tickers = parseTickers(rawTickers.toUpperCase());
+    let name = (rawName || "SHARED").trim().toUpperCase().slice(0, 24);
+    const same = state.lists[name] && state.lists[name].join() === tickers.join();
+    if (!same) {
+      if (state.lists[name]) name = uniqueName(name + " (SHARED)");
+      state.lists[name] = [];
+      addToList(name, tickers);
+    }
+    state.view = { kind: "list", name };
+    state.target = name;
+    saveLists();
+    history.replaceState(null, "", location.pathname);
+    openScan = true;
+  }
+
+  const q = parseTickers((params.get("t") || "").toUpperCase())[0];
+  const first = q || (state.mode === "static" ? state.manifest.tickers[0] : "SPY") || "SPY";
+  if (openScan) { setTab("scan"); loadTicker(first, true); }
+  else await loadTicker(first);
 })();
 </script>
 </body>
