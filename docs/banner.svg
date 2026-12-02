@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="IV Scanner Pro: implied volatility terminal">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f14"/>
+      <stop offset="1" stop-color="#05070a"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#ff9f00"/>
+    </linearGradient>
+    <linearGradient id="surf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fd0ff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#3fd0ff" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#141a22" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="fadeIn" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.66" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="fade"><rect width="1200" height="340" fill="url(#fadeIn)"/></mask>
+    <clipPath id="frame"><rect x="0" y="0" width="1200" height="340" rx="14"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="340" fill="url(#bg)"/>
+    <rect width="1200" height="340" fill="url(#grid)"/>
+
+    <!-- volatility smile, drawn as a glowing curve across the right side -->
+    <g mask="url(#fade)">
+    <path d="M640 120 C 760 250, 880 292, 960 292 S 1120 262, 1200 214 L1200 340 L640 340 Z" fill="url(#surf)"/>
+    <path d="M640 120 C 760 250, 880 292, 960 292 S 1120 262, 1200 214" fill="none" stroke="#3fd0ff" stroke-width="3" filter="url(#glow)"/>
+    <g fill="#3fd0ff">
+      <circle cx="700" cy="187" r="4"/><circle cx="790" cy="247" r="4"/><circle cx="880" cy="282" r="4"/>
+      <circle cx="960" cy="292" r="5" fill="#ffb000"/><circle cx="1040" cy="286" r="4"/><circle cx="1120" cy="262" r="4"/>
+    </g>
+    </g>
+    <line x1="960" y1="60" x2="960" y2="340" stroke="#ffb000" stroke-opacity=".35" stroke-dasharray="4 6"/>
+
+    <!-- top bar -->
+    <rect width="1200" height="40" fill="#0f1318"/>
+    <line x1="0" y1="40" x2="1200" y2="40" stroke="#1f2630"/>
+    <g font-family="JetBrains Mono, SFMono-Regular, Consolas, Menlo, monospace" font-size="14">
+      <circle cx="26" cy="20" r="6" fill="#ff5f57"/><circle cx="46" cy="20" r="6" fill="#febc2e"/><circle cx="66" cy="20" r="6" fill="#28c840"/>
+      <text x="96" y="25" fill="#6c7682">VOL REGIME</text>
+      <text x="196" y="25" fill="#6c7682">VIX <tspan fill="#d6dbe1">19.0</tspan></text>
+      <text x="296" y="25" fill="#6c7682">VIX3M <tspan fill="#d6dbe1">20.7</tspan></text>
+      <text x="420" y="25" fill="#22c46b">CONTANGO · CALM</text>
+      <text x="1100" y="25" fill="#22c46b" text-anchor="end">● LIVE</text>
+    </g>
+
+    <!-- title -->
+    <g font-family="JetBrains Mono, SFMono-Regular, Consolas, Menlo, monospace">
+      <text x="64" y="104" fill="#ffb000" font-size="18" letter-spacing="6">&gt; IMPLIED VOLATILITY TERMINAL<tspan fill="#ffb000">_<animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite"/></tspan></text>
+      <text x="60" y="196" fill="url(#title)" font-size="92" font-weight="800" letter-spacing="2" filter="url(#glow)">IV SCANNER</text>
+      <rect x="64" y="218" width="96" height="34" rx="4" fill="#ffb000"/>
+      <text x="112" y="242" fill="#05070a" font-size="20" font-weight="800" text-anchor="middle" letter-spacing="3">PRO</text>
+      <text x="178" y="242" fill="#9aa4af" font-size="19">surface · skew · term structure · trade builder</text>
+
+      <!-- stat chips -->
+      <g font-size="15">
+        <rect x="64" y="274" width="150" height="38" rx="6" fill="#0f1318" stroke="#232b35"/>
+        <text x="80" y="298" fill="#6c7682">IV30 <tspan fill="#3fd0ff" font-weight="700">54.4%</tspan></text>
+        <rect x="226" y="274" width="164" height="38" rx="6" fill="#0f1318" stroke="#232b35"/>
+        <text x="242" y="298" fill="#6c7682">RR25 <tspan fill="#ff4d5e" font-weight="700">−2.6</tspan></text>
+        <rect x="402" y="274" width="190" height="38" rx="6" fill="#0f1318" stroke="#232b35"/>
+        <text x="418" y="298" fill="#6c7682">±1σ <tspan fill="#d6dbe1" font-weight="700">$23.28</tspan></text>
+      </g>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1198" height="338" rx="14" fill="none" stroke="#232b35" stroke-width="2"/>
+</svg>

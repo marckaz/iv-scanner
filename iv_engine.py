@@ -32,6 +32,7 @@ YEAR_SECONDS = 365.0 * 86400.0
 DATA_DIR = Path(__file__).parent / "data"
 HISTORY_FILE = DATA_DIR / "iv_history.json"
 TARGET_DTES = [7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365]
+LIGHT_DTES = [7, 30, 45, 60, 90, 180, 365]  # fewer chains per ticker for bulk (hosted) builds
 DELTA_FLOOR = 0.03  # ignore options further out than 3-delta (stale, wide quotes)
 
 _hist_lock = threading.Lock()
@@ -111,15 +112,17 @@ def risk_free_rate() -> float:
     return _rate_cache["r"]
 
 
-def _mid(bid, ask, last) -> tuple[float | None, bool]:
+def _mid(bid, ask, last) -> tuple[float | None, bool, bool]:
+    """(price, live, tradeable). Live = real two-sided quote; tradeable = spread not absurd."""
     bid = float(bid) if bid == bid else 0.0  # NaN-safe
     ask = float(ask) if ask == ask else 0.0
     last = float(last) if last == last else 0.0
     if bid > 0 and ask > 0 and ask >= bid:
-        return (bid + ask) / 2.0, True
+        mid = (bid + ask) / 2.0
+        return mid, True, (ask - bid) <= max(mid, 0.10)  # ask no more than ~3x bid (or a dime wide)
     if last > 0:
-        return last, False
-    return None, False
+        return last, False, False
+    return None, False, False
 
 
 def _expiry_T(exp: str, now: dt.datetime) -> float:
@@ -128,14 +131,14 @@ def _expiry_T(exp: str, now: dt.datetime) -> float:
     return (close - now).total_seconds() / YEAR_SECONDS
 
 
-def _pick_expiries(exps: list[str], now: dt.datetime,
-                   earn_date: dt.date | None = None) -> list[tuple[str, float]]:
+def _pick_expiries(exps: list[str], now: dt.datetime, earn_date: dt.date | None = None,
+                   targets: list[int] = TARGET_DTES) -> list[tuple[str, float]]:
     pool = sorted(((e, _expiry_T(e, now)) for e in exps), key=lambda p: p[1])
     pool = [(e, T) for e, T in pool if T * 365 >= 1.0]  # drop expiring-today
     if not pool:
         return []
     chosen = set()
-    for target in TARGET_DTES:
+    for target in targets:
         best = min(pool, key=lambda p: abs(p[1] * 365 - target))
         if abs(best[1] * 365 - target) <= max(5, target * 0.35):
             chosen.add(best)
@@ -182,22 +185,28 @@ def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> 
     if not strikes:
         return None
 
-    rows = []  # (K, call_mid, put_mid, call_quote, put_quote)
+    quotes = []  # (K, call_quote, put_quote, call_mid, put_mid)
     live_n = total_n = 0
     for K in strikes:
         if not (0.5 * spot <= K <= 1.5 * spot):
             continue
         cq, pq = calls.get(K), puts.get(K)
-        c = p = None
-        if cq is not None:
-            c, live = _mid(*cq)
-            total_n += 1
-            live_n += live
-        if pq is not None:
-            p, live = _mid(*pq)
-            total_n += 1
-            live_n += live
-        rows.append((K, c, p, cq, pq))
+        cm = _mid(*cq) if cq is not None else (None, False, False)
+        pm = _mid(*pq) if pq is not None else (None, False, False)
+        for q, m in ((cq, cm), (pq, pm)):
+            if q is not None:
+                total_n += 1
+                live_n += m[1]
+        quotes.append((K, cq, pq, cm, pm))
+
+    # When the market is open, ignore stale last-trade prices and absurdly wide quotes:
+    # they are what produce garbage IVs on thin names. When it's closed, last trades are all we have.
+    strict = total_n and live_n / total_n >= 0.5
+
+    def usable(m):
+        return m[0] if (not strict or (m[1] and m[2])) else None
+
+    rows = [(K, usable(cm), usable(pm), cq, pq) for K, cq, pq, cm, pm in quotes]
 
     # Forward from put-call parity at the strike where C and P are closest.
     growth = math.exp(r * T)
@@ -544,7 +553,12 @@ def build_signal(iv30, iv90, hv20, hv30, rank, earn_days, near30, outlier=None) 
 
 # ---------------------------------------------------------------- main ----
 
-def analyze(ticker: str) -> dict:
+def analyze(ticker: str, name: str | None = None, light: bool = False) -> dict:
+    """Full IV analysis for one ticker.
+
+    name:  skip the company-name lookup when the caller already knows it
+    light: fewer expirations and no live-quote call (bulk builds, ~10 requests per ticker)
+    """
     ticker = ticker.strip().upper()
     tk = yf.Ticker(ticker)
     now = dt.datetime.now(NY)
@@ -552,7 +566,7 @@ def analyze(ticker: str) -> dict:
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
         f_opts = pool.submit(_safe, lambda: list(tk.options or []), [])
         f_hist = pool.submit(_safe, lambda: tk.history(period="2y", interval="1d"), None)
-        f_name = pool.submit(_name, tk)
+        f_name = pool.submit(lambda: name) if name else pool.submit(_name, tk)
         f_earn = pool.submit(_next_earnings, tk)
         f_rate = pool.submit(risk_free_rate)
         exps = f_opts.result()
@@ -575,14 +589,15 @@ def analyze(ticker: str) -> dict:
 
     closes = hist["Close"].dropna().values
     spot = float(closes[-1])
-    try:
-        lp = tk.fast_info.get("lastPrice")
-        if lp and lp > 0:
-            spot = float(lp)
-    except Exception:
-        pass
+    if not light:  # daily history already carries today's last price; this just refreshes it
+        try:
+            lp = tk.fast_info.get("lastPrice")
+            if lp and lp > 0:
+                spot = float(lp)
+        except Exception:
+            pass
 
-    picks = _pick_expiries(exps, now, earn_date)
+    picks = _pick_expiries(exps, now, earn_date, LIGHT_DTES if light else TARGET_DTES)
     with cf.ThreadPoolExecutor(max_workers=6) as pool:
         futs = [pool.submit(analyze_expiry, tk, e, T, spot, r) for e, T in picks]
         term = []

@@ -180,6 +180,8 @@ const state = {
   watch: store.get("ivp-watch", DEFAULT_WATCH),
   scan: {},
   sort: store.get("ivp-sort", { key: "ivhv", dir: -1 }),
+  group: "ALL",
+  filter: "",
 };
 
 /* ------------------------------------------------------------ data layer */
@@ -235,7 +237,8 @@ function setTab(t) {
   if (t === "scan") {
     renderScanCtrl();
     renderScanTable();
-    state.watch.filter((x) => !state.scan[x]).forEach(scanOne);  // fetch anything not loaded yet
+    if (state.mode === "static") loadScanSummary();
+    else state.watch.filter((x) => !state.scan[x]).forEach(scanOne);  // fetch anything not loaded yet
   }
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -597,14 +600,27 @@ function scanVal(t, k) {
   }
   return null;
 }
+function visibleTickers() {
+  let list = state.watch;
+  if (state.mode === "static" && state.group !== "ALL") list = (state.manifest.groups || {})[state.group] || [];
+  const q = state.filter;
+  if (q) list = list.filter((t) => t.includes(q) || ((state.scan[t] && state.scan[t].d && state.scan[t].d.name) || "").toUpperCase().includes(q));
+  return list;
+}
 function renderScanCtrl() {
   const live = state.mode === "live";
-  $("#scanctrl").innerHTML = `
-    <button class="btn pri" data-act="scan">SCAN ${live ? "WATCHLIST" : "ALL"}</button>
-    ${live ? Object.keys(PRESETS).map((p) => `<button class="btn" data-preset="${p}">${p}</button>`).join("") : ""}
-    ${live ? `<form id="addf"><input id="addt" placeholder="+ ADD TICKER" spellcheck="false"></form>` : ""}
+  const groups = live ? [] : ["ALL", ...Object.keys(state.manifest.groups || {})];
+  $("#scanctrl").innerHTML = live ? `
+    <button class="btn pri" data-act="scan">SCAN WATCHLIST</button>
+    ${Object.keys(PRESETS).map((p) => `<button class="btn" data-preset="${p}">${p}</button>`).join("")}
+    <form id="addf"><input id="addt" placeholder="+ ADD TICKER" spellcheck="false"></form>
+    <span class="dim" id="scancount"></span>` : `
+    ${groups.map((g) => `<button class="btn ${g === state.group ? "pri" : ""}" data-group="${esc(g)}">${esc(g.toUpperCase())}</button>`).join("")}
+    <input id="scanfilter" placeholder="FILTER" spellcheck="false" value="${esc(state.filter)}">
     <span class="dim" id="scancount"></span>
-    ${live ? "" : `<span class="dim">Hosted snapshot · generated ${esc(state.manifest.generated || "—")} · run locally to scan any ticker</span>`}`;
+    <span class="dim">Hosted snapshot · ${esc(state.manifest.generated || "—")} · run locally to scan any ticker</span>`;
+  const sf = $("#scanfilter");
+  if (sf) sf.addEventListener("input", () => { state.filter = sf.value.trim().toUpperCase(); renderScanTable(); });
   const f = $("#addf");
   if (f) f.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -617,16 +633,17 @@ function renderScanCtrl() {
 function renderScanTable() {
   if (state.tab !== "scan") return;
   const { key, dir } = state.sort;
-  const list = state.watch.slice().sort((a, b) => {
+  const vis = visibleTickers();
+  const list = vis.slice().sort((a, b) => {
     const va = scanVal(a, key), vb = scanVal(b, key);
     if (va == null && vb == null) return 0;
     if (va == null) return 1;
     if (vb == null) return -1;
     return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
   });
-  const done = state.watch.filter((t) => state.scan[t] && state.scan[t].d).length;
+  const done = vis.filter((t) => state.scan[t] && state.scan[t].d).length;
   const cnt = $("#scancount");
-  if (cnt) cnt.textContent = `${done}/${state.watch.length} loaded`;
+  if (cnt) cnt.textContent = state.mode === "static" ? `${vis.length} symbols` : `${done}/${vis.length} loaded`;
   const head = COLS.map(([k, l]) => `<th data-sort="${k}" class="${k === key ? "sorted" : ""}">${l}${k === key ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + (state.mode === "live" ? "<th></th>" : "");
   const rows = list.map((t) => {
     const st = state.scan[t] || {};
@@ -654,6 +671,7 @@ $("#scan").addEventListener("click", (ev) => {
   const a = ev.target.closest("[data-act],[data-preset],[data-rm],th[data-sort],tr[data-t]");
   if (!a) return;
   if (a.dataset.act === "scan") return scanAll();
+  if (a.dataset.group) { state.group = a.dataset.group; renderScanCtrl(); return renderScanTable(); }
   if (a.dataset.preset) { state.watch = PRESETS[a.dataset.preset].slice(); store.set("ivp-watch", state.watch); renderScanTable(); return scanAll(); }
   if (a.dataset.rm) { ev.preventDefault(); return removeWatch([a.dataset.rm]); }
   if (a.dataset.sort) {
@@ -697,13 +715,37 @@ function pump() {
       .finally(() => { active--; renderScanTable(); status(); pump(); });
   }
 }
-function scanAll() { state.watch.forEach(scanOne); }
+let summaryLoaded = false;
+async function loadScanSummary(force = false) {
+  // hosted mode: one compact file for the whole table instead of one request per ticker
+  if (summaryLoaded && !force) return;
+  summaryLoaded = true;
+  $("#scancount") && ($("#scancount").textContent = "loading…");
+  try {
+    const s = await getJSON("data/scan.json");
+    s.rows.forEach((row) => {
+      const cur = state.scan[row.ticker];
+      if (!(cur && cur.d && !cur.d.summary)) state.scan[row.ticker] = { status: "ok", d: row };
+    });
+    state.updated = new Date();
+  } catch (e) {
+    summaryLoaded = false;
+    state.watch.forEach((t) => { state.scan[t] = { status: "err", err: "Couldn't load the hosted scan: " + e.message }; });
+  }
+  renderScanTable();
+  status();
+}
+function scanAll() {
+  if (state.mode === "static") return loadScanSummary(true);
+  state.watch.forEach(scanOne);
+}
 
 /* ------------------------------------------------------------ market strip */
 async function loadMarket() {
   try {
     const m = await fetchMarket();
     const q = m.quotes || {};
+    if (!Object.values(q).some(Boolean)) throw new Error("no quotes");
     const one = (k) => {
       const v = q[k];
       if (!v) return `<span>${k} <b>—</b></span>`;
@@ -763,8 +805,10 @@ setInterval(() => { if (state.auto) refresh(); }, 60000);
   await detectMode();
   if (state.mode === "static") state.watch = state.manifest.tickers.slice();
   loadMarket();
-  const q = (new URLSearchParams(location.search).get("t") || "").toUpperCase();
-  loadTicker(parseTickers(q)[0] || (state.mode === "static" ? state.watch[0] : "SPY") || "SPY");
+  const params = new URLSearchParams(location.search);
+  const q = (params.get("t") || "").toUpperCase();
+  await loadTicker(parseTickers(q)[0] || (state.mode === "static" ? state.watch[0] : "SPY") || "SPY");
+  if (params.get("view") === "scan") setTab("scan");
 })();
 </script>
 </body>

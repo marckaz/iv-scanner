@@ -1,14 +1,24 @@
-# IV Scanner Pro
+<p align="center">
+  <a href="https://marckaz.github.io/iv-scanner/"><img src="docs/banner.svg" alt="IV Scanner Pro: implied volatility terminal" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://marckaz.github.io/iv-scanner/"><img src="https://img.shields.io/badge/%E2%96%B6%20OPEN%20THE%20TERMINAL-marckaz.github.io-ffb000?style=for-the-badge&labelColor=0b0f14" alt="Open the live terminal"></a>
+  <a href="https://github.com/marckaz/iv-scanner/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/marckaz/iv-scanner/pages.yml?style=for-the-badge&label=snapshot&labelColor=0b0f14" alt="Snapshot build status"></a>
+  <img src="https://img.shields.io/badge/watchlist-180%2B%20tickers-3fd0ff?style=for-the-badge&labelColor=0b0f14" alt="180+ tickers">
+  <img src="https://img.shields.io/badge/python-3.12-d6dbe1?style=for-the-badge&labelColor=0b0f14&logo=python&logoColor=d6dbe1" alt="Python 3.12">
+</p>
+
+<p align="center"><i>"The only math equation in this business is implied volatility." (Tom Sosnoff)</i></p>
 
 An implied volatility terminal. Type a ticker and get IV, the vol surface, the term structure, the earnings move,
-and a trade builder that picks strikes by delta.
+and a trade builder that picks strikes by delta. There is no price chart, by design. Every number on the screen is a volatility number.
 
-**Open it in your browser:** https://marckaz.github.io/iv-scanner/
-(a hosted snapshot of a watchlist, refreshed every 30 minutes during market hours)
+**[Open it in your browser →](https://marckaz.github.io/iv-scanner/)** It's a hosted snapshot of 180+ tickers, refreshed every 30 minutes during market hours, with nothing to install.
 
-> "The only math equation in this business is implied volatility." (Tom Sosnoff)
+![Snapshot view: quote board, term structure, vol cone, smile, delta surface and trade builder](docs/snapshot.png)
 
-There is no price chart, by design. Every number on the screen is a volatility number.
+![Scanner view: 180+ tickers sortable by IV, IV/HV, skew, term slope and vol signal](docs/scanner.png)
 
 ## What's on the screen
 
@@ -52,7 +62,7 @@ IV Rank needs IV history, which free data doesn't provide, so the app logs one r
 ## Two ways to run it
 
 **Hosted (nothing to install):** https://marckaz.github.io/iv-scanner/
-A GitHub Action runs the engine over `watchlist.txt` every 30 minutes during market hours and publishes the result to GitHub Pages.
+A GitHub Action runs the engine over `watchlist.txt` (180+ tickers in 15 groups: indexes, sectors, macro, mega caps, semis, software, high IV and more) every 30 minutes during market hours and publishes the result to GitHub Pages. The hosted scanner has group filters and a search box.
 It covers the watchlist tickers only. Edit `watchlist.txt` to change them.
 
 **Local (any ticker, live):**

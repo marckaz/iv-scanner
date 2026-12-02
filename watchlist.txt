@@ -1,11 +1,55 @@
-# Tickers published to the hosted page (GitHub Pages). One per line.
-# Indexes
+# Tickers published to the hosted page (GitHub Pages).
+# "## Name" starts a group (shown as a filter in the hosted scanner). One ticker per line.
+
+## Indexes
 SPY
 QQQ
 IWM
 DIA
+RSP
+TQQQ
+
+## Sectors
 SMH
-# Mega caps
+SOXX
+XLK
+XLF
+XLE
+XLV
+XLY
+XLP
+XLI
+XLU
+XLB
+XLRE
+XLC
+KRE
+XBI
+ARKK
+
+## Macro
+TLT
+IEF
+HYG
+LQD
+GLD
+SLV
+GDX
+GDXJ
+USO
+UNG
+UUP
+EEM
+FXI
+EWZ
+KWEB
+IBIT
+
+## Vol
+VXX
+UVXY
+
+## Mega cap
 AAPL
 MSFT
 NVDA
@@ -15,19 +59,154 @@ GOOGL
 TSLA
 AVGO
 NFLX
-# High IV
+ORCL
+BRK-B
+
+## Semis
 AMD
+INTC
+QCOM
+TXN
+MU
+AMAT
+LRCX
+KLAC
+ARM
+MRVL
+ON
+SMCI
+TSM
+ASML
+SOXL
+
+## Software
+CRM
+ADBE
+NOW
+SNOW
+PANW
+CRWD
+NET
+DDOG
+ZS
+SHOP
+IBM
+CSCO
+INTU
+WDAY
+MDB
+APP
+
+## Internet
+UBER
+ABNB
+DASH
+PYPL
+XYZ
+SNAP
+PINS
+RDDT
+RBLX
+SPOT
+ETSY
+EBAY
+BABA
+PDD
+JD
+BIDU
+
+## High IV
 PLTR
 COIN
 MSTR
 HOOD
-# Sectors / single names
+SOFI
+AFRM
+UPST
+DKNG
+CVNA
+GME
+AMC
+RIVN
+LCID
+NIO
+MARA
+RIOT
+CLSK
+IONQ
+RGTI
+SOUN
+ACHR
+HIMS
+CELH
+ENPH
+
+## Financials
 JPM
+BAC
+WFC
+C
+GS
+MS
+SCHW
+BLK
+V
+MA
+AXP
+
+## Healthcare
+UNH
+JNJ
+LLY
+PFE
+MRK
+ABBV
+BMY
+AMGN
+GILD
+MRNA
+CVS
+ISRG
+NVO
+
+## Consumer
+WMT
+COST
+TGT
+HD
+LOW
+NKE
+SBUX
+MCD
+KO
+PEP
+DIS
+CMG
+LULU
+
+## Industrials
+BA
+CAT
+DE
+GE
+LMT
+RTX
+UPS
+FDX
+DAL
+UAL
+AAL
+CCL
+
+## Energy
 XOM
-# Macro
-GLD
-SLV
-TLT
-USO
-HYG
-EEM
+CVX
+OXY
+COP
+SLB
+HAL
+
+## Telecom
+T
+VZ
+TMUS
