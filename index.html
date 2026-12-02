@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IV Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #12151a; --line: #1f242c; --text: #e6e8eb; --dim: #7d8590;
+    --accent: #4fd1c5; --hot: #f6ad55; --cold: #63b3ed; --bad: #fc8181;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --sans: Inter, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .mark { font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: .14em; color: var(--dim); }
+  .mark b { color: var(--accent); }
+  form { flex: 1; display: flex; gap: 8px; min-width: 260px; }
+  input {
+    flex: 1; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    font: 500 18px var(--mono); padding: 12px 14px; border-radius: 8px; text-transform: uppercase; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #062521; border: 0; border-radius: 8px; padding: 0 20px;
+    font: 600 14px var(--sans); cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: wait; }
+  .recent { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; min-height: 26px; }
+  .chip {
+    font: 500 12px var(--mono); color: var(--dim); background: transparent; border: 1px solid var(--line);
+    padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .chip:hover { color: var(--text); border-color: var(--dim); }
+
+  .msg { margin-top: 48px; color: var(--dim); font-family: var(--mono); font-size: 14px; }
+  .msg.err { color: var(--bad); }
+
+  .hero { margin-top: 40px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+  .sym { font: 700 28px var(--mono); }
+  .name { color: var(--dim); font-size: 14px; margin-top: 4px; }
+  .spot { color: var(--dim); font: 400 13px var(--mono); margin-top: 10px; }
+  .big { text-align: right; }
+  .big .label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; }
+  .big .num { font: 700 clamp(56px, 12vw, 104px)/1 var(--mono); color: var(--accent); letter-spacing: -.03em; }
+  .big .num small { font-size: .4em; color: var(--dim); margin-left: 2px; }
+  .big .move { font: 400 14px var(--mono); color: var(--dim); margin-top: 8px; }
+  .big .move b { color: var(--text); font-weight: 500; }
+
+  .stats { margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stat { background: var(--panel); padding: 14px 16px; }
+  .stats, .factors { background: var(--panel) !important; gap: 0 !important; }
+  .stat, .factor { box-shadow: 1px 1px 0 var(--line); }
+  .stat .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
+  .stat .v { font: 500 20px var(--mono); margin-top: 6px; }
+  .stat .s { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .hot { color: var(--hot); } .cold { color: var(--cold); }
+
+  .signal { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .signal .top { display: flex; align-items: center; gap: 16px; padding: 16px; border-left: 4px solid var(--dim); flex-wrap: wrap; }
+  .signal.rich .top, .signal.lean-rich .top { border-left-color: var(--hot); }
+  .signal.cheap .top, .signal.lean-cheap .top { border-left-color: var(--cold); }
+  .signal .tag { font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .signal .verdict { font: 600 20px var(--sans); margin-top: 4px; }
+  .signal.rich .verdict, .signal.lean-rich .verdict { color: var(--hot); }
+  .signal.cheap .verdict, .signal.lean-cheap .verdict { color: var(--cold); }
+  .gauge { margin-left: auto; display: flex; gap: 3px; align-items: center; }
+  .gauge i { width: 14px; height: 22px; border-radius: 3px; background: var(--line); display: block; }
+  .gauge i.on.c { background: var(--cold); } .gauge i.on.h { background: var(--hot); } .gauge i.on.n { background: var(--dim); }
+  .gauge span { font: 10px var(--mono); color: var(--dim); margin: 0 6px; }
+  .factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
+  .factor { background: var(--panel); padding: 12px 16px; }
+  .factor .h { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+  .factor .h b { font: 500 12px var(--mono); }
+  .factor .h b.p { color: var(--hot); } .factor .h b.m { color: var(--cold); }
+  .factor .val { font: 500 15px var(--mono); margin: 4px 0; }
+  .factor .n { font-size: 12px; color: var(--dim); line-height: 1.45; }
+  .sigfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
+  @media (max-width: 760px) { .sigfoot { grid-template-columns: 1fr; } }
+  .sigfoot > div { background: var(--panel); padding: 12px 16px; font-size: 13px; }
+  .sigfoot .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
+  .sigfoot ul { margin: 0; padding-left: 18px; color: var(--text); line-height: 1.6; }
+  .sigfoot .lv { font: 500 15px var(--mono); }
+  .sigfoot .s { font-size: 12px; color: var(--dim); margin-top: 4px; line-height: 1.45; }
+
+  .notice { margin-top: 16px; font-size: 13px; color: var(--hot); border-left: 2px solid var(--hot); padding: 4px 12px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .big { text-align: left; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .card p { margin: 0 0 12px; font-size: 12px; color: var(--dim); }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font: 10px var(--mono); fill: var(--dim); }
+
+  .tablecard { margin-top: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font: 13px var(--mono); }
+  th { text-align: right; font: 500 11px var(--sans); color: var(--dim); text-transform: uppercase; letter-spacing: .08em;
+    padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.near td { color: var(--accent); }
+
+  footer { margin-top: 48px; color: var(--dim); font-size: 12px; line-height: 1.6; }
+  footer q { color: var(--text); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark"><b>IV</b>&nbsp;SCANNER</div>
+    <form id="f">
+      <input id="t" placeholder="Ticker — SPY, NVDA, TSLA…" autocomplete="off" spellcheck="false" autofocus>
+      <button id="go">Get IV</button>
+    </form>
+  </header>
+  <div class="recent" id="recent"></div>
+  <main id="out"><div class="msg">Enter any optionable ticker.</div></main>
+  <footer>
+    <q>The only math equation in this business is implied volatility.</q> — Tom Sosnoff<br>
+    IV is solved here with Black-76 from mid prices on put-call-parity forwards; 30-day IV interpolates total variance between the
+    expiries around 30 days (the VIX method). The vol signal is a fixed rule set about whether options are expensive or cheap;
+    it says nothing about which way the stock will move. Quotes from Yahoo Finance, ~15 min delayed. Educational tool, not investment advice.
+  </footer>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const pct = (x, d = 1) => x == null ? "—" : (x * 100).toFixed(d) + "%";
+const money = (x) => x == null ? "—" : "$" + x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function getRecent() { try { return JSON.parse(localStorage.getItem("iv-recent") || "[]"); } catch { return []; } }
+function pushRecent(t) {
+  const r = [t, ...getRecent().filter(x => x !== t)].slice(0, 10);
+  try { localStorage.setItem("iv-recent", JSON.stringify(r)); } catch {}
+  drawRecent();
+}
+function drawRecent() {
+  $("#recent").innerHTML = getRecent().map(t => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+}
+$("#recent").addEventListener("click", e => { const t = e.target.dataset.t; if (t) { $("#t").value = t; run(t); } });
+
+$("#f").addEventListener("submit", e => { e.preventDefault(); const t = $("#t").value.trim().toUpperCase(); if (t) run(t); });
+
+async function run(t) {
+  $("#go").disabled = true;
+  $("#out").innerHTML = `<div class="msg">Pulling ${esc(t)} option chains and solving for IV…</div>`;
+  history.replaceState(null, "", "?t=" + encodeURIComponent(t));
+  try {
+    const res = await fetch("/api/iv?t=" + encodeURIComponent(t));
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "Request failed");
+    render(d);
+    pushRecent(d.ticker);
+  } catch (err) {
+    $("#out").innerHTML = `<div class="msg err">${esc(err.message)}</div>`;
+  } finally {
+    $("#go").disabled = false;
+  }
+}
+
+function render(d) {
+  const iv = d.iv30, em = d.expected_move_30d;
+  const ratio = d.iv_hv_ratio;
+  const ratioTag = ratio == null ? "" : d.outlier_share > 0.3 ? "realized vol skewed by one big day" : ratio > 1.1 ? "IV above realized — options rich" : ratio < 0.9 ? "IV below realized — options cheap" : "IV ≈ realized";
+  const h = d.history;
+  const rankV = h.iv_rank == null ? "—" : Math.round(h.iv_rank * 100);
+  const rankS = h.iv_rank == null
+    ? `building history · ${h.days}/20 days logged`
+    : `pctl ${Math.round(h.iv_percentile * 100)} · ${pct(h.low, 0)}–${pct(h.high, 0)} over ${h.days}d`;
+  const earnSoon = d.earnings_in_days != null && d.earnings_in_days >= 0;
+  const near = d.term.reduce((a, b) => Math.abs(b.dte - 30) < Math.abs(a.dte - 30) ? b : a);
+
+  $("#out").innerHTML = `
+    <section class="hero">
+      <div>
+        <div class="sym">${esc(d.ticker)}</div>
+        <div class="name">${esc(d.name || "")}</div>
+        <div class="spot">${money(d.spot)} · ${esc(d.asof)} · r ${pct(d.rate, 2)}</div>
+      </div>
+      <div class="big">
+        <div class="label">Implied volatility · 30-day</div>
+        <div class="num">${iv == null ? "—" : (iv * 100).toFixed(1)}<small>%</small></div>
+        <div class="move">1-SD 30-day move <b>±${money(em)}</b> → ${money(d.spot - em)} – ${money(d.spot + em)}</div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="k">Realized vol 30d</div><div class="v">${pct(d.hv30)}</div><div class="s">20d ${pct(d.hv20)}</div></div>
+      <div class="stat"><div class="k">IV / HV</div><div class="v ${ratio > 1.1 ? "hot" : ratio < 0.9 ? "cold" : ""}">${ratio == null ? "—" : ratio.toFixed(2) + "×"}</div><div class="s">${ratioTag}</div></div>
+      <div class="stat"><div class="k">IV Rank</div><div class="v">${rankV}</div><div class="s">${rankS}</div></div>
+      <div class="stat"><div class="k">Put skew (1-SD)</div><div class="v">${d.skew_30d == null ? "—" : (d.skew_30d * 100 >= 0 ? "+" : "") + (d.skew_30d * 100).toFixed(1)}</div><div class="s">vol pts, puts over calls</div></div>
+      <div class="stat"><div class="k">Earnings</div><div class="v">${earnSoon ? d.earnings_in_days + "d" : "—"}</div><div class="s">${earnSoon ? esc(d.earnings) : "none scheduled"}</div></div>
+    </section>
+
+    ${signalPanel(d.signal)}
+
+    ${(d.signal.warnings || []).map(w => `<div class="notice">${esc(w)}</div>`).join("")}
+    ${d.live_quotes < 0.5 ? `<div class="notice">Most options have no live bid/ask right now (market closed?) — IV solved from last trade prices, which can be stale.</div>` : ""}
+
+    <section class="grid2">
+      <div class="card">
+        <h3>Term structure</h3>
+        <p>ATM IV by expiration. Dashed line = 30-day realized vol.</p>
+        ${termChart(d.term, d.hv30)}
+      </div>
+      <div class="card">
+        <h3>Smile · ${esc(d.smile_30d.expiry)}</h3>
+        <p>Out-of-the-money IV by strike, expiry nearest 30 days.</p>
+        ${smileChart(d.smile_30d)}
+      </div>
+    </section>
+
+    <section class="card tablecard">
+      <table>
+        <thead><tr><th>Expiry</th><th>DTE</th><th>ATM IV</th><th>±1-SD move</th><th>Straddle</th><th>Put 1-SD IV</th><th>Call 1-SD IV</th></tr></thead>
+        <tbody>${d.term.map(e => `
+          <tr class="${e === near ? "near" : ""}">
+            <td>${e.expiry}</td><td>${Math.round(e.dte)}</td><td>${pct(e.atm_iv)}</td>
+            <td>±${money(e.expected_move)}</td>
+            <td>${e.straddle == null ? "—" : money(e.straddle) + ` <span style="color:var(--dim)">@${e.straddle_strike}</span>`}</td>
+            <td>${pct(e.put_1sd_iv)}</td><td>${pct(e.call_1sd_iv)}</td>
+          </tr>`).join("")}</tbody>
+      </table>
+    </section>`;
+}
+
+function signalPanel(s) {
+  // gauge from -5 (cheap) to +5 (rich)
+  const cells = [];
+  for (let i = -5; i <= 5; i++) {
+    if (i === 0) { cells.push(`<i class="${s.score === 0 ? "on n" : ""}"></i>`); continue; }
+    const on = (s.score < 0 && i < 0 && i >= s.score) || (s.score > 0 && i > 0 && i <= s.score);
+    cells.push(`<i class="${on ? "on " + (i < 0 ? "c" : "h") : ""}"></i>`);
+  }
+  const lv = s.one_sd;
+  return `
+    <section class="signal ${s.tone}">
+      <div class="top">
+        <div>
+          <div class="tag">Vol signal · score ${s.score > 0 ? "+" : ""}${s.score}</div>
+          <div class="verdict">${esc(s.verdict)}</div>
+        </div>
+        <div class="gauge"><span>BUY PREMIUM</span>${cells.join("")}<span>SELL PREMIUM</span></div>
+      </div>
+      <div class="factors">${s.factors.map(f => `
+        <div class="factor">
+          <div class="h">${esc(f.label)} <b class="${f.points > 0 ? "p" : f.points < 0 ? "m" : ""}">${f.points > 0 ? "+" : ""}${f.points}</b></div>
+          <div class="val">${esc(f.value)}</div>
+          <div class="n">${esc(f.note)}</div>
+        </div>`).join("")}
+      </div>
+      <div class="sigfoot">
+        <div>
+          <div class="k">Strategies that fit this environment</div>
+          <ul>${s.strategies.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        </div>
+        <div>
+          <div class="k">1-SD range · ${lv ? esc(lv.expiry) : "—"}</div>
+          <div class="lv">${lv ? money(lv.low) + " – " + money(lv.high) : "—"}</div>
+          <div class="s">The options market prices ~68% odds of finishing inside this range. Strikes near these edges are roughly 16-delta, where many premium sellers place short strikes.</div>
+        </div>
+      </div>
+    </section>`;
+}
+
+function axes(W, H, P, xs, ys, fx, fy, xfmt, yfmt) {
+  let s = "";
+  for (const y of ys) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${fy(y)}" y2="${fy(y)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${fy(y) + 3}" text-anchor="end">${yfmt(y)}</text>`;
+  for (const x of xs) s += `<text x="${fx(x)}" y="${H - 6}" text-anchor="middle">${xfmt(x)}</text>`;
+  return s;
+}
+function ticks(lo, hi, n) {
+  const step = (hi - lo) / n, out = [];
+  for (let i = 0; i <= n; i++) out.push(lo + step * i);
+  return out;
+}
+
+function termChart(term, hv) {
+  const W = 440, H = 220, P = { l: 40, r: 12, t: 12, b: 24 };
+  const xs = term.map(e => e.dte), ys = term.map(e => e.atm_iv).concat(hv ? [hv] : []);
+  let y0 = Math.min(...ys) * 0.9, y1 = Math.max(...ys) * 1.08;
+  const x0 = 0, x1 = Math.max(...xs) * 1.04;
+  const fx = x => P.l + (x - x0) / (x1 - x0) * (W - P.l - P.r);
+  const fy = y => P.t + (1 - (y - y0) / (y1 - y0)) * (H - P.t - P.b);
+  const path = term.map((e, i) => `${i ? "L" : "M"}${fx(e.dte).toFixed(1)},${fy(e.atm_iv).toFixed(1)}`).join("");
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  s += axes(W, H, P, ticks(0, x1, 4).map(Math.round), ticks(y0, y1, 4), fx, fy, x => x + "d", y => (y * 100).toFixed(0) + "%");
+  if (hv) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${fy(hv)}" y2="${fy(hv)}" stroke="var(--hot)" stroke-dasharray="4 4" opacity=".8"/>`;
+  s += `<line x1="${fx(30)}" x2="${fx(30)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--dim)" opacity=".3"/>`;
+  s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  for (const e of term) s += `<circle cx="${fx(e.dte)}" cy="${fy(e.atm_iv)}" r="3.5" fill="var(--bg)" stroke="var(--accent)" stroke-width="2"><title>${e.expiry}: ${pct(e.atm_iv)}</title></circle>`;
+  return s + "</svg>";
+}
+
+function smileChart(sm) {
+  const W = 440, H = 220, P = { l: 40, r: 12, t: 12, b: 24 };
+  const F = sm.forward;
+  const pts = sm.points.filter(([k]) => k > F * 0.75 && k < F * 1.25);
+  if (pts.length < 3) return `<div class="msg">Not enough quotes to draw a smile.</div>`;
+  const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
+  const ivs = pts.map(p => p[1]);
+  const y0 = Math.min(...ivs) * 0.92, y1 = Math.max(...ivs) * 1.05;
+  const fx = x => P.l + (x - x0) / (x1 - x0) * (W - P.l - P.r);
+  const fy = y => P.t + (1 - (y - y0) / (y1 - y0)) * (H - P.t - P.b);
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  s += axes(W, H, P, ticks(x0, x1, 4), ticks(y0, y1, 4), fx, fy, x => Math.round(x), y => (y * 100).toFixed(0) + "%");
+  s += `<line x1="${fx(F)}" x2="${fx(F)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--dim)" stroke-dasharray="3 3" opacity=".6"/>`;
+  s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${fx(p[0]).toFixed(1)},${fy(p[1]).toFixed(1)}`).join("")}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+  for (const [k, v] of pts) s += `<circle cx="${fx(k)}" cy="${fy(v)}" r="2" fill="${k < F ? "var(--cold)" : "var(--hot)"}"><title>${k}: ${pct(v)}</title></circle>`;
+  return s + "</svg>";
+}
+
+drawRecent();
+const q = new URLSearchParams(location.search).get("t");
+if (q) { $("#t").value = q.toUpperCase(); run(q.toUpperCase()); }
+</script>
+</body>
+</html>
