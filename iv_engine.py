@@ -282,6 +282,33 @@ def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> 
     }
 
 
+def drop_calendar_outliers(term: list[dict]) -> list[dict]:
+    """Remove expiries that break calendar arbitrage.
+
+    Total implied variance (iv^2 * T) can't fall as maturity grows: if an expiry
+    carries clearly more variance than the next one, one of the two is a bad print.
+    The expiry before them decides which: if it agrees with the later one, the
+    middle is a spike; otherwise the later one is a dip. Earnings don't trip this,
+    because event variance carries into every later expiry.
+    """
+    term = sorted(term, key=lambda e: e["T"])
+    for _ in range(len(term)):
+        w = [e["atm_iv"] ** 2 * e["T"] for e in term]
+        bad = None
+        for i in range(len(term) - 1):
+            if w[i] > 1.25 * w[i + 1]:
+                if i > 0:   # does the expiry before agree with the later one?
+                    spike = w[i - 1] <= 1.1 * w[i + 1]
+                else:       # first expiry: check whether the one after next sides with it
+                    spike = not (len(term) > 2 and w[2] >= w[0])
+                bad = i if spike else i + 1
+                break
+        if bad is None:
+            break
+        term.pop(bad)
+    return term
+
+
 def constant_maturity_iv(term: list[dict], days: float = 30.0) -> float | None:
     """Interpolate total variance (sigma^2 * T) linearly in time, like the VIX."""
     if not term:
@@ -608,7 +635,7 @@ def analyze(ticker: str, name: str | None = None, light: bool = False) -> dict:
                     term.append(res)
             except Exception:
                 continue
-    term.sort(key=lambda e: e["T"])
+    term = drop_calendar_outliers(term)
     if not term:
         raise ValueError(f"Couldn't solve IV for '{ticker}' — option quotes look empty.")
 
