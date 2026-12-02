@@ -1,0 +1,61 @@
+name: Publish hosted snapshot
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 14-21 * * 1-5"   # every 30 min across US market hours (UTC)
+    - cron: "15 22 * * 1-5"        # one after-close snapshot
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # IV Rank needs history: carry data/iv_history.json between runs
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: iv-history-${{ github.run_id }}
+          restore-keys: iv-history-
+
+      - run: python build_static.py
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data
+          key: iv-history-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

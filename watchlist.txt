@@ -1,0 +1,33 @@
+# Tickers published to the hosted page (GitHub Pages). One per line.
+# Indexes
+SPY
+QQQ
+IWM
+DIA
+SMH
+# Mega caps
+AAPL
+MSFT
+NVDA
+AMZN
+META
+GOOGL
+TSLA
+AVGO
+NFLX
+# High IV
+AMD
+PLTR
+COIN
+MSTR
+HOOD
+# Sectors / single names
+JPM
+XOM
+# Macro
+GLD
+SLV
+TLT
+USO
+HYG
+EEM

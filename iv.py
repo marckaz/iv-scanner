@@ -19,7 +19,7 @@ import iv_engine
 
 PORT = 4700
 ROOT = Path(__file__).parent
-CACHE_SECONDS = 60
+CACHE_SECONDS = 45
 _cache: dict[str, tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
 
@@ -65,6 +65,15 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path in ("/", "/index.html"):
             self._send(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        if url.path == "/api/health":
+            self._send(200, b'{"ok":true,"mode":"live"}', "application/json")
+            return
+        if url.path == "/api/market":
+            try:
+                self._send(200, json.dumps(_clean(iv_engine.market_regime())).encode(), "application/json")
+            except Exception as e:
+                self._send(502, json.dumps({"error": f"{type(e).__name__}: {e}"}).encode(), "application/json")
             return
         if url.path == "/api/iv":
             t = (parse_qs(url.query).get("t") or [""])[0]
@@ -121,8 +130,13 @@ def print_report(d: dict):
         print(f"  IV Rank / Pctl     {h['iv_rank'] * 100:.0f} / {h['iv_percentile'] * 100:.0f}   ({h['days']} days of history)")
     else:
         print(f"  IV Rank            building history ({h['days']}/20 days logged)")
-    if d.get("skew_30d") is not None:
-        print(f"  Put skew (1-SD)    {d['skew_30d'] * 100:+.1f} vol pts")
+    if d.get("rr25_30d") is not None:
+        print(f"  25d RR / fly       {d['rr25_30d'] * 100:+.1f} / {d['fly25_30d'] * 100:+.1f} vol pts")
+    if d.get("iv_hv_pctl") is not None:
+        print(f"  IV vs 2y realized  {d['iv_hv_pctl'] * 100:.0f}th percentile")
+    ev = d.get("event")
+    if ev and ev.get("move"):
+        print(f"  Earnings move      ±{ev['move'] * 100:.1f}% (±{money(ev['move_usd'])}) implied, {ev['pre_expiry']} -> {ev['post_expiry']}")
     if d.get("earnings_in_days") is not None and d["earnings_in_days"] >= 0:
         print(f"  Earnings           {d['earnings']} (in {d['earnings_in_days']}d)")
     s = d["signal"]

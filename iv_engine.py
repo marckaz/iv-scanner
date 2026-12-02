@@ -32,6 +32,7 @@ YEAR_SECONDS = 365.0 * 86400.0
 DATA_DIR = Path(__file__).parent / "data"
 HISTORY_FILE = DATA_DIR / "iv_history.json"
 TARGET_DTES = [7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365]
+DELTA_FLOOR = 0.03  # ignore options further out than 3-delta (stale, wide quotes)
 
 _hist_lock = threading.Lock()
 _rate_cache: dict = {"t": 0.0, "r": 0.04}
@@ -127,8 +128,9 @@ def _expiry_T(exp: str, now: dt.datetime) -> float:
     return (close - now).total_seconds() / YEAR_SECONDS
 
 
-def _pick_expiries(exps: list[str], now: dt.datetime) -> list[tuple[str, float]]:
-    pool = [(e, _expiry_T(e, now)) for e in exps]
+def _pick_expiries(exps: list[str], now: dt.datetime,
+                   earn_date: dt.date | None = None) -> list[tuple[str, float]]:
+    pool = sorted(((e, _expiry_T(e, now)) for e in exps), key=lambda p: p[1])
     pool = [(e, T) for e, T in pool if T * 365 >= 1.0]  # drop expiring-today
     if not pool:
         return []
@@ -144,39 +146,62 @@ def _pick_expiries(exps: list[str], now: dt.datetime) -> list[tuple[str, float]]
         chosen.add(max(below, key=lambda p: p[1]))
     if above:
         chosen.add(min(above, key=lambda p: p[1]))
+    # and the two that bracket earnings, so the event move can be backed out
+    if earn_date:
+        pre = [p for p in pool if dt.date.fromisoformat(p[0]) < earn_date]
+        post = [p for p in pool if dt.date.fromisoformat(p[0]) > earn_date]
+        if post and post[0][1] * 365 <= 150:
+            chosen.add(post[0])
+            if pre:
+                chosen.add(pre[-1])
     if not chosen:
         chosen.add(pool[0])
     return sorted(chosen, key=lambda p: p[1])
 
 
+def _delta(F: float, K: float, T: float, iv: float, call: bool) -> float:
+    d1 = (math.log(F / K) + 0.5 * iv * iv * T) / (iv * math.sqrt(T))
+    n = _ncdf(d1)
+    return n if call else n - 1.0
+
+
+def _num(x) -> float:
+    try:
+        x = float(x)
+        return x if x == x else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> dict | None:
     chain = tk.option_chain(exp)
     cols = ["strike", "bid", "ask", "lastPrice"]
-    calls = {r[0]: r[1:] for r in chain.calls[cols].itertuples(index=False)}
-    puts = {r[0]: r[1:] for r in chain.puts[cols].itertuples(index=False)}
+    calls = {q[0]: q[1:] for q in chain.calls[cols].itertuples(index=False)}
+    puts = {q[0]: q[1:] for q in chain.puts[cols].itertuples(index=False)}
     strikes = sorted(set(calls) | set(puts))
     if not strikes:
         return None
 
-    rows = []
+    rows = []  # (K, call_mid, put_mid, call_quote, put_quote)
     live_n = total_n = 0
     for K in strikes:
         if not (0.5 * spot <= K <= 1.5 * spot):
             continue
+        cq, pq = calls.get(K), puts.get(K)
         c = p = None
-        if K in calls:
-            c, live = _mid(*calls[K])
+        if cq is not None:
+            c, live = _mid(*cq)
             total_n += 1
             live_n += live
-        if K in puts:
-            p, live = _mid(*puts[K])
+        if pq is not None:
+            p, live = _mid(*pq)
             total_n += 1
             live_n += live
-        rows.append((K, c, p))
+        rows.append((K, c, p, cq, pq))
 
     # Forward from put-call parity at the strike where C and P are closest.
     growth = math.exp(r * T)
-    pairs = [(K, c, p) for K, c, p in rows if c and p and abs(K / spot - 1) < 0.1]
+    pairs = [(K, c, p) for K, c, p, _, _ in rows if c and p and abs(K / spot - 1) < 0.1]
     if pairs:
         K0, c0, p0 = min(pairs, key=lambda x: abs(x[1] - x[2]))
         F = K0 + growth * (c0 - p0)
@@ -185,17 +210,25 @@ def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> 
     else:
         F = spot * growth
 
-    call_ivs, put_ivs, otm = [], [], []
-    for K, c, p in rows:
+    call_ivs, put_ivs, chain_rows = [], [], []
+    for K, c, p, cq, pq in rows:
         civ = implied_vol(c, F, K, T, r, True) if c else None
         piv = implied_vol(p, F, K, T, r, False) if p else None
         if civ:
             call_ivs.append((K, civ))
         if piv:
             put_ivs.append((K, piv))
-        side = civ if K >= F else piv  # out-of-the-money side is the cleaner quote
-        if side:
-            otm.append((K, side))
+        # out-of-the-money side only: cleaner quotes, and what premium sellers trade
+        if K >= F and civ:
+            d = _delta(F, K, T, civ, True)
+            if d >= DELTA_FLOOR:
+                chain_rows.append({"k": K, "t": "C", "mid": round(c, 4), "bid": _num(cq[0]),
+                                   "ask": _num(cq[1]), "iv": round(civ, 5), "d": round(d, 4)})
+        if K < F and piv:
+            d = _delta(F, K, T, piv, False)
+            if d <= -DELTA_FLOOR:
+                chain_rows.append({"k": K, "t": "P", "mid": round(p, 4), "bid": _num(pq[0]),
+                                   "ask": _num(pq[1]), "iv": round(piv, 5), "d": round(d, 4)})
 
     atm_c, atm_p = _interp(call_ivs, F), _interp(put_ivs, F)
     atm_vals = [v for v in (atm_c, atm_p) if v]
@@ -207,12 +240,18 @@ def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> 
     put_1sd = _interp(put_ivs, F * math.exp(-sd))
     call_1sd = _interp(call_ivs, F * math.exp(sd))
 
+    def at_delta(side: str, target: float):
+        pts = sorted({abs(x["d"]): x["iv"] for x in chain_rows if x["t"] == side}.items())
+        return _interp(pts, target)
+
+    p10, p25 = at_delta("P", 0.10), at_delta("P", 0.25)
+    c25, c10 = at_delta("C", 0.25), at_delta("C", 0.10)
+
     straddle = straddle_k = None
-    if pairs or rows:
-        cand = [(K, c, p) for K, c, p in rows if c and p]
-        if cand:
-            straddle_k, c, p = min(cand, key=lambda x: abs(x[0] - F))
-            straddle = c + p
+    cand = [(K, c, p) for K, c, p, _, _ in rows if c and p]
+    if cand:
+        straddle_k, c, p = min(cand, key=lambda x: abs(x[0] - F))
+        straddle = c + p
 
     return {
         "expiry": exp,
@@ -226,8 +265,11 @@ def analyze_expiry(tk: yf.Ticker, exp: str, T: float, spot: float, r: float) -> 
         "put_1sd_iv": put_1sd,
         "call_1sd_iv": call_1sd,
         "skew": (put_1sd - call_1sd) if put_1sd and call_1sd else None,
+        "p10": p10, "p25": p25, "c25": c25, "c10": c10,
+        "rr25": (c25 - p25) if c25 and p25 else None,
+        "fly25": ((c25 + p25) / 2 - atm) if c25 and p25 else None,
         "live_quotes": (live_n / total_n) if total_n else 0.0,
-        "smile": otm,
+        "chain": chain_rows,
     }
 
 
@@ -303,6 +345,100 @@ def _record_and_rank(ticker: str, iv30: float, today: str) -> dict:
         out["iv_rank"] = (iv30 - lo) / (hi - lo) if hi > lo else None
         out["iv_percentile"] = sum(v < iv30 for v in vals) / len(vals)
     return out
+
+
+# ------------------------------------------------------------ analytics ----
+
+CONE_WINDOWS = (10, 20, 30, 60, 90, 120)
+
+
+def _rolling_hv(closes, n: int):
+    lr = np.diff(np.log(np.asarray(closes, dtype=float)))
+    lr = lr[~np.isnan(lr)]
+    if len(lr) < n + 20:
+        return None
+    return np.lib.stride_tricks.sliding_window_view(lr, n).std(axis=1, ddof=1) * math.sqrt(252)
+
+
+def vol_cone(closes) -> list[dict]:
+    """Distribution of realized vol over several look-back windows (2y of data)."""
+    out = []
+    for n in CONE_WINDOWS:
+        s = _rolling_hv(closes, n)
+        if s is None:
+            continue
+        out.append({"window": n, "min": float(s.min()), "p25": float(np.percentile(s, 25)),
+                    "median": float(np.median(s)), "p75": float(np.percentile(s, 75)),
+                    "max": float(s.max()), "current": float(s[-1])})
+    return out
+
+
+def hv_percentile(closes, iv: float | None, n: int = 30) -> float | None:
+    """Where IV sits inside the 2y distribution of n-day realized vol."""
+    s = _rolling_hv(closes, n)
+    if s is None or not iv:
+        return None
+    return float(np.mean(s < iv))
+
+
+def event_move(term: list[dict], earn_date: dt.date | None, spot: float) -> dict | None:
+    """Back out the earnings move from the term structure.
+
+    Treats the last pre-earnings expiry's IV as 'normal' (diffusive) vol, so any
+    extra total variance in the first post-earnings expiry is the event:
+        event_var = iv_post^2 * T_post - iv_pre^2 * T_post
+    """
+    if not earn_date:
+        return None
+    pre = [e for e in term if dt.date.fromisoformat(e["expiry"]) < earn_date]
+    post = [e for e in term if dt.date.fromisoformat(e["expiry"]) > earn_date]
+    if not post or not pre:
+        return None
+    a, b = pre[-1], post[0]
+    ev = b["atm_iv"] ** 2 * b["T"] - a["atm_iv"] ** 2 * b["T"]
+    move = math.sqrt(ev) if ev > 0 else None
+    return {"pre_expiry": a["expiry"], "pre_iv": a["atm_iv"],
+            "post_expiry": b["expiry"], "post_iv": b["atm_iv"],
+            "move": move, "move_usd": spot * move if move else None,
+            "post_straddle": b["straddle"]}
+
+
+_mkt_cache: dict = {"t": 0.0, "d": None}
+VIX_SYMBOLS = [("VIX9D", "^VIX9D"), ("VIX", "^VIX"), ("VIX3M", "^VIX3M"), ("VVIX", "^VVIX")]
+
+
+def _vix_quote(sym: str) -> dict:
+    h = yf.Ticker(sym).history(period="5d")["Close"].dropna()
+    last = float(h.iloc[-1])
+    prev = float(h.iloc[-2]) if len(h) > 1 else None
+    return {"last": last, "chg": (last - prev) if prev else None}
+
+
+def market_regime() -> dict:
+    """VIX term structure: the market's own fear gauge."""
+    if _mkt_cache["d"] and time.time() - _mkt_cache["t"] < 60:
+        return _mkt_cache["d"]
+    with cf.ThreadPoolExecutor(max_workers=4) as pool:
+        futs = {name: pool.submit(_safe, lambda s=sym: _vix_quote(s), None) for name, sym in VIX_SYMBOLS}
+        vals = {name: f.result() for name, f in futs.items()}
+
+    def last(k):
+        return vals[k]["last"] if vals.get(k) else None
+
+    vix, vix3m, vix9d = last("VIX"), last("VIX3M"), last("VIX9D")
+    ratio = vix / vix3m if vix and vix3m else None
+    if ratio is None:
+        regime = None
+    elif ratio >= 1.0:
+        regime = "backwardation"
+    elif ratio >= 0.93:
+        regime = "flat"
+    else:
+        regime = "contango"
+    d = {"quotes": vals, "vix_vix3m": ratio, "vix9d_vix": (vix9d / vix) if vix9d and vix else None,
+         "regime": regime, "asof": dt.datetime.now(NY).strftime("%Y-%m-%d %H:%M %Z")}
+    _mkt_cache.update(t=time.time(), d=d)
+    return d
 
 
 # -------------------------------------------------------------- signal ----
@@ -415,13 +551,22 @@ def analyze(ticker: str) -> dict:
 
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
         f_opts = pool.submit(_safe, lambda: list(tk.options or []), [])
-        f_hist = pool.submit(_safe, lambda: tk.history(period="1y", interval="1d"), None)
+        f_hist = pool.submit(_safe, lambda: tk.history(period="2y", interval="1d"), None)
         f_name = pool.submit(_name, tk)
         f_earn = pool.submit(_next_earnings, tk)
         f_rate = pool.submit(risk_free_rate)
         exps = f_opts.result()
         hist = f_hist.result()
         r = f_rate.result()
+        earnings = f_earn.result()
+        name = f_name.result()
+
+    earn_date = None
+    if earnings:
+        try:
+            earn_date = dt.date.fromisoformat(earnings[:10])
+        except ValueError:
+            earn_date = None
 
     if hist is None or hist.empty:
         raise ValueError(f"No price data for '{ticker}'. Check the symbol.")
@@ -437,7 +582,7 @@ def analyze(ticker: str) -> dict:
     except Exception:
         pass
 
-    picks = _pick_expiries(exps, now)
+    picks = _pick_expiries(exps, now, earn_date)
     with cf.ThreadPoolExecutor(max_workers=6) as pool:
         futs = [pool.submit(analyze_expiry, tk, e, T, spot, r) for e, T in picks]
         term = []
@@ -457,13 +602,7 @@ def analyze(ticker: str) -> dict:
     rank = _record_and_rank(ticker, iv30, now.date().isoformat())
 
     near30 = min(term, key=lambda e: abs(e["dte"] - 30))
-    earnings = f_earn.result()
-    earn_days = None
-    if earnings:
-        try:
-            earn_days = (dt.date.fromisoformat(earnings[:10]) - now.date()).days
-        except Exception:
-            pass
+    earn_days = (earn_date - now.date()).days if earn_date else None
 
     iv90 = constant_maturity_iv(term, 90) if term[-1]["dte"] >= 60 else None
     outlier = outlier_share(closes)
@@ -474,7 +613,12 @@ def analyze(ticker: str) -> dict:
         "outlier_share": outlier,
         "iv90": iv90,
         "signal": signal,
-        "name": f_name.result(),
+        "name": name,
+        "rr25_30d": near30.get("rr25"),
+        "fly25_30d": near30.get("fly25"),
+        "cone": vol_cone(closes),
+        "iv_hv_pctl": hv_percentile(closes, iv30),
+        "event": event_move(term, earn_date, spot),
         "spot": spot,
         "rate": r,
         "asof": now.strftime("%Y-%m-%d %H:%M %Z"),
@@ -488,7 +632,5 @@ def analyze(ticker: str) -> dict:
         "earnings": earnings[:10] if earnings else None,
         "earnings_in_days": earn_days,
         "live_quotes": sum(e["live_quotes"] for e in term) / len(term),
-        "term": [{k: v for k, v in e.items() if k != "smile"} for e in term],
-        "smile_30d": {"expiry": near30["expiry"], "forward": near30["forward"],
-                      "points": near30["smile"]},
+        "term": term,
     }

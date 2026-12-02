@@ -1,40 +1,65 @@
-# IV Scanner
+# IV Scanner Pro
 
-Type any ticker and get its implied volatility.
+An implied volatility terminal. Type a ticker and get IV, the vol surface, the term structure, the earnings move,
+and a trade builder that picks strikes by delta.
+
+**Open it in your browser:** https://marckaz.github.io/iv-scanner/
+(a hosted snapshot of a watchlist, refreshed every 30 minutes during market hours)
 
 > "The only math equation in this business is implied volatility." (Tom Sosnoff)
 
-That's why there's no price chart. Every number on the page is a volatility number.
+There is no price chart, by design. Every number on the screen is a volatility number.
 
-## What it shows
+## What's on the screen
 
-- **30-day IV**, calculated the way the VIX is: total variance is interpolated between the expirations on either side of 30 days.
-- **Expected move:** the 1-standard-deviation dollar move over 30 days and for each expiration.
-- **Term structure:** at-the-money IV, expected move and straddle price for each expiration out to about a year.
-- **Skew and smile:** IV of the 1-SD put compared to the 1-SD call, and IV across strikes.
-- **Realized volatility** (20 and 30 day) and the IV / realized ratio.
-- **IV Rank and IV Percentile**, built from a local history that grows by one reading per ticker per day you look it up. They appear after 20 days.
-- **Vol Signal:** a fixed set of rules that scores whether *options* are rich (sell premium) or cheap (buy premium). The rules use IV against realized vol, IV Rank, and near-term against longer-term IV. The panel lists each rule that fired, strategies that fit the environment, the 1-SD range, and an earnings warning. When one event-gap day dominates realized vol, that rule gets less weight.
+**Snapshot (key `1`)**
 
-The signal says nothing about which way the stock will move. IV measures how big a move the market expects, not its direction.
+| Panel | What it tells you |
+|---|---|
+| Quote board | 30/90-day IV, IV Rank / Percentile, IV vs HV30, where IV sits in 2 years of realized vol, ±1σ 30-day move, 25Δ risk reversal and butterfly, 30–90 day term slope, earnings, vol signal score |
+| Term structure | ATM, 25Δ put and 25Δ call IV across expirations, with HV30 and the earnings date marked |
+| Vol cone | 2-year realized-vol bands (min–max, 25th–75th percentile) for 10–120 day windows, with today's IV laid over them |
+| Smile | Out-of-the-money IV by strike for the expiry nearest 30 days, with the forward and ±1σ marked |
+| Vol surface | IV at 10Δ/25Δ puts, ATM and 25Δ/10Δ calls for each expiry, plus RR25, FLY25, expected move and straddle (heat-mapped) |
+| Trade builder | Short strangle, iron condor (equal-width wings), short put or short call by delta and expiry: legs, mid/natural credit, breakevens, risk-neutral POP, max loss, credit/width, 50% target, and whether the shorts sit outside the expected move |
+| Vol signal | Fixed rules that score whether *options* are rich (sell premium) or cheap (buy premium), with every rule's reasoning shown |
+| Event | Implied earnings move backed out of the term structure, plus pre/post-event IV and the post-event straddle |
+
+**Scanner (key `2`)**: a sortable watchlist table (IV30, IVR, IV/HV, HV30, IV percentile, expected move, RR25, term slope,
+earnings, signal) with presets for indexes, mega caps, high-IV names and macro ETFs.
+
+**Vol regime strip**: VIX9D, VIX, VIX3M and VVIX, plus the VIX/VIX3M ratio (contango = calm, backwardation = stress).
+
+**Command bar**: `NVDA` opens a snapshot, `+COIN HOOD` adds to the watchlist, `-TLT` removes, `SCAN` scans everything.
+Hotkeys: `/` command, `1`/`2` views, `R` refresh, `A` auto-refresh every 60s, `Esc` leave a field.
+
+The vol signal says nothing about which way a stock will move. IV measures how big a move is expected, not its direction.
 
 ## How IV is calculated
 
-The app works out IV itself rather than using Yahoo's IV column:
-
-1. It finds the forward price from put-call parity at the strike where the call and put prices are closest.
-2. It takes the midpoint of each option's bid and ask, falling back to the last trade when there's no live quote.
-3. It solves Black-76 for each strike by bisection.
-4. At-the-money IV is the call and put IVs interpolated to the forward price.
+1. **Forward price:** from put-call parity at the strike where the call and put prices are closest.
+2. **Prices:** the midpoint of each option's bid and ask, or the last trade when there's no live quote.
+3. **IV per strike:** solves Black-76 by bisection.
+4. **ATM IV:** the call and put IVs interpolated to the forward price.
+5. **Delta-based IVs:** 10Δ and 25Δ IVs are interpolated in Black-76 forward delta, using out-of-the-money options only.
+6. **30- and 90-day IV:** total variance (σ²T) is interpolated linearly in time, the same way the VIX is built.
+7. **Earnings move:** extra variance in the first post-earnings expiry, measured against the IV of the last pre-earnings expiry.
+8. **POP:** the risk-neutral probability of finishing between the breakevens, from a lognormal around the forward using the expiry's ATM IV.
 
 Quotes come from Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) and are about 15 minutes delayed. The risk-free rate is the 13-week T-bill yield (`^IRX`).
+IV Rank needs IV history, which free data doesn't provide, so the app logs one reading per ticker per day and shows the rank after 20 days.
 
-## Run it
+## Two ways to run it
+
+**Hosted (nothing to install):** https://marckaz.github.io/iv-scanner/
+A GitHub Action runs the engine over `watchlist.txt` every 30 minutes during market hours and publishes the result to GitHub Pages.
+It covers the watchlist tickers only. Edit `watchlist.txt` to change them.
+
+**Local (any ticker, live):**
 
 ```bash
 pip install -r requirements.txt
-
-python iv.py              # web app at http://127.0.0.1:4700 (opens your browser)
+python iv.py              # terminal UI at http://127.0.0.1:4700
 python iv.py NVDA SPY     # print a report in the terminal
 ```
 
@@ -44,8 +69,12 @@ On Windows you can double-click `start.bat` instead.
 
 | File | What it is |
 |---|---|
-| `iv_engine.py` | Data fetching, the IV solver, term structure, realized vol, the IV history and the signal |
-| `iv.py` | Local web server, JSON API (`/api/iv?t=SPY`) and terminal mode |
-| `index.html` | The web UI, with no build step |
+| `iv_engine.py` | Data, IV solver, delta surface, term structure, vol cone, event move, VIX regime, IV history, signal |
+| `iv.py` | Local web server (`/api/iv`, `/api/market`) and terminal mode |
+| `index.html` | The terminal UI, with no build step. It uses the local API when available and the static snapshot otherwise |
+| `build_static.py` | Builds the hosted snapshot (`site/`) from `watchlist.txt` |
+| `.github/workflows/pages.yml` | Scheduled build and deploy to GitHub Pages |
+
+v1 (the simpler single-ticker version) is tagged [`v1.0`](https://github.com/marckaz/iv-scanner/tree/v1.0).
 
 For education only. Not investment advice.

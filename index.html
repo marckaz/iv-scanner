@@ -3,323 +3,769 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IV Scanner</title>
+<title>IV Scanner Pro</title>
+<meta name="description" content="Implied volatility terminal: 30-day IV, delta surface, vol cone, earnings move, trade builder and watchlist scanner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #0b0d10; --panel: #12151a; --line: #1f242c; --text: #e6e8eb; --dim: #7d8590;
-    --accent: #4fd1c5; --hot: #f6ad55; --cold: #63b3ed; --bad: #fc8181;
-    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-    --sans: Inter, system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
-  header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  .mark { font-family: var(--mono); font-weight: 700; font-size: 14px; letter-spacing: .14em; color: var(--dim); }
-  .mark b { color: var(--accent); }
-  form { flex: 1; display: flex; gap: 8px; min-width: 260px; }
-  input {
-    flex: 1; background: var(--panel); border: 1px solid var(--line); color: var(--text);
-    font: 500 18px var(--mono); padding: 12px 14px; border-radius: 8px; text-transform: uppercase; outline: none;
-  }
-  input:focus { border-color: var(--accent); }
-  button {
-    background: var(--accent); color: #062521; border: 0; border-radius: 8px; padding: 0 20px;
-    font: 600 14px var(--sans); cursor: pointer;
-  }
-  button:disabled { opacity: .5; cursor: wait; }
-  .recent { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; min-height: 26px; }
-  .chip {
-    font: 500 12px var(--mono); color: var(--dim); background: transparent; border: 1px solid var(--line);
-    padding: 4px 10px; border-radius: 999px; cursor: pointer;
-  }
-  .chip:hover { color: var(--text); border-color: var(--dim); }
+:root {
+  --bg: #06080a; --panel: #0b0e12; --head: #0f1318; --line: #1a2028; --line2: #27303b;
+  --text: #d6dbe1; --dim: #6c7682; --faint: #39424d;
+  --amber: #ffb000; --iv: #3fd0ff; --hot: #ff8a3d; --cold: #4da3ff; --up: #22c46b; --down: #ff4d5e;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.45 var(--mono); }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--iv); }
 
-  .msg { margin-top: 48px; color: var(--dim); font-family: var(--mono); font-size: 14px; }
-  .msg.err { color: var(--bad); }
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px; background: var(--head); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; letter-spacing: .16em; color: var(--amber); white-space: nowrap; }
+.brand small { color: var(--dim); font-weight: 400; letter-spacing: .06em; margin-left: 4px; }
+.cmd { flex: 1; min-width: 200px; display: flex; align-items: center; background: #000; border: 1px solid var(--line2); padding: 0 8px; }
+.cmd:focus-within { border-color: var(--amber); }
+.cmd b { color: var(--amber); margin-right: 6px; }
+.cmd input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 7px 0; text-transform: uppercase; letter-spacing: .04em; }
+.cmd input::placeholder { text-transform: none; color: var(--faint); }
+.tabs { display: flex; }
+.tabs button { background: transparent; border: 1px solid var(--line2); margin-left: -1px; padding: 6px 10px; cursor: pointer; color: var(--dim); letter-spacing: .08em; }
+.tabs button.on { color: #000; background: var(--amber); border-color: var(--amber); }
+.mode { font-size: 10px; letter-spacing: .1em; padding: 2px 6px; border: 1px solid currentColor; }
+.mode.live { color: var(--up); } .mode.static { color: var(--hot); }
 
-  .hero { margin-top: 40px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
-  .sym { font: 700 28px var(--mono); }
-  .name { color: var(--dim); font-size: 14px; margin-top: 4px; }
-  .spot { color: var(--dim); font: 400 13px var(--mono); margin-top: 10px; }
-  .big { text-align: right; }
-  .big .label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; }
-  .big .num { font: 700 clamp(56px, 12vw, 104px)/1 var(--mono); color: var(--accent); letter-spacing: -.03em; }
-  .big .num small { font-size: .4em; color: var(--dim); margin-left: 2px; }
-  .big .move { font: 400 14px var(--mono); color: var(--dim); margin-top: 8px; }
-  .big .move b { color: var(--text); font-weight: 500; }
+.regime { display: flex; gap: 18px; padding: 5px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; color: var(--dim); font-size: 11px; }
+.regime b { color: var(--text); font-weight: 500; }
 
-  .stats { margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
-    background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .stat { background: var(--panel); padding: 14px 16px; }
-  .stats, .factors { background: var(--panel) !important; gap: 0 !important; }
-  .stat, .factor { box-shadow: 1px 1px 0 var(--line); }
-  .stat .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
-  .stat .v { font: 500 20px var(--mono); margin-top: 6px; }
-  .stat .s { font-size: 12px; color: var(--dim); margin-top: 4px; }
-  .hot { color: var(--hot); } .cold { color: var(--cold); }
+main { padding: 10px 12px 44px; }
+.hidden { display: none !important; }
+.msg { padding: 28px 4px; color: var(--dim); }
+.msg.err { color: var(--down); }
+.blink::after { content: "_"; animation: bl 1s steps(1) infinite; }
+@keyframes bl { 50% { opacity: 0; } }
 
-  .signal { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
-  .signal .top { display: flex; align-items: center; gap: 16px; padding: 16px; border-left: 4px solid var(--dim); flex-wrap: wrap; }
-  .signal.rich .top, .signal.lean-rich .top { border-left-color: var(--hot); }
-  .signal.cheap .top, .signal.lean-cheap .top { border-left-color: var(--cold); }
-  .signal .tag { font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-  .signal .verdict { font: 600 20px var(--sans); margin-top: 4px; }
-  .signal.rich .verdict, .signal.lean-rich .verdict { color: var(--hot); }
-  .signal.cheap .verdict, .signal.lean-cheap .verdict { color: var(--cold); }
-  .gauge { margin-left: auto; display: flex; gap: 3px; align-items: center; }
-  .gauge i { width: 14px; height: 22px; border-radius: 3px; background: var(--line); display: block; }
-  .gauge i.on.c { background: var(--cold); } .gauge i.on.h { background: var(--hot); } .gauge i.on.n { background: var(--dim); }
-  .gauge span { font: 10px var(--mono); color: var(--dim); margin: 0 6px; }
-  .factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
-  .factor { background: var(--panel); padding: 12px 16px; }
-  .factor .h { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
-  .factor .h b { font: 500 12px var(--mono); }
-  .factor .h b.p { color: var(--hot); } .factor .h b.m { color: var(--cold); }
-  .factor .val { font: 500 15px var(--mono); margin: 4px 0; }
-  .factor .n { font-size: 12px; color: var(--dim); line-height: 1.45; }
-  .sigfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
-  @media (max-width: 760px) { .sigfoot { grid-template-columns: 1fr; } }
-  .sigfoot > div { background: var(--panel); padding: 12px 16px; font-size: 13px; }
-  .sigfoot .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
-  .sigfoot ul { margin: 0; padding-left: 18px; color: var(--text); line-height: 1.6; }
-  .sigfoot .lv { font: 500 15px var(--mono); }
-  .sigfoot .s { font-size: 12px; color: var(--dim); margin-top: 4px; line-height: 1.45; }
+.panel { background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.ph { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 10px; background: var(--head);
+  border-bottom: 1px solid var(--line); color: var(--amber); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+.ph em { font-style: normal; color: var(--dim); letter-spacing: .02em; text-transform: none; font-size: 10px; text-align: right; }
+.pb { padding: 10px; }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+@media (max-width: 1050px) { .g3 { grid-template-columns: 1fr; } }
 
-  .notice { margin-top: 16px; font-size: 13px; color: var(--hot); border-left: 2px solid var(--hot); padding: 4px 12px; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); background: var(--panel); border: 1px solid var(--line); }
+.cell { padding: 8px 12px; box-shadow: 1px 1px 0 var(--line); min-width: 0; }
+.cell .k { font-size: 9.5px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .v { font-size: 17px; font-weight: 500; margin-top: 2px; white-space: nowrap; }
+.cell .s { font-size: 10.5px; color: var(--dim); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell.sym { grid-column: span 2; }
+.cell.sym .v { color: var(--amber); font-size: 24px; font-weight: 700; letter-spacing: .02em; }
+.cell.big .v { font-size: 28px; font-weight: 700; color: var(--iv); line-height: 1.15; }
 
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
-  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .big { text-align: left; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-  .card h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
-  .card p { margin: 0 0 12px; font-size: 12px; color: var(--dim); }
-  svg { width: 100%; height: auto; display: block; }
-  svg text { font: 10px var(--mono); fill: var(--dim); }
+.warn { margin-top: 8px; padding: 5px 10px; border-left: 2px solid var(--hot); color: var(--hot); background: rgba(255, 138, 61, .05); font-size: 11.5px; }
 
-  .tablecard { margin-top: 16px; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font: 13px var(--mono); }
-  th { text-align: right; font: 500 11px var(--sans); color: var(--dim); text-transform: uppercase; letter-spacing: .08em;
-    padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
-  tr.near td { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th { font-weight: 400; color: var(--dim); font-size: 10px; letter-spacing: .08em; text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; }
+td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: #121820; }
+tr.sel td { box-shadow: inset 0 1px 0 var(--amber), inset 0 -1px 0 var(--amber); }
+th[data-sort] { cursor: pointer; user-select: none; }
+th[data-sort]:hover { color: var(--text); }
+th.sorted { color: var(--amber); }
+.scroll { overflow-x: auto; }
 
-  footer { margin-top: 48px; color: var(--dim); font-size: 12px; line-height: 1.6; }
-  footer q { color: var(--text); font-style: italic; }
+svg { width: 100%; height: auto; display: block; }
+svg text { font: 9.5px var(--mono); fill: var(--dim); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 10px; color: var(--dim); }
+.legend i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
+
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.ctrl select, .ctrl input, .btn { background: #000; border: 1px solid var(--line2); padding: 5px 8px; outline: 0; }
+.ctrl input { text-transform: uppercase; width: 130px; }
+.btn { cursor: pointer; letter-spacing: .06em; }
+.btn:hover, .ctrl select:focus, .ctrl input:focus { border-color: var(--amber); color: var(--amber); }
+.btn.pri { background: var(--amber); color: #000; border-color: var(--amber); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+.kv > div:nth-child(odd) { color: var(--dim); }
+.kv > div:nth-child(even) { text-align: right; }
+.legs { margin-bottom: 10px; }
+.legs td { padding: 3px 6px; cursor: default; }
+.tag { display: inline-block; padding: 0 4px; border: 1px solid currentColor; font-size: 9px; letter-spacing: .08em; vertical-align: 1px; }
+.factor { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.factor .h { display: flex; justify-content: space-between; }
+.factor .n { color: var(--dim); font-size: 11px; margin-top: 2px; }
+.gauge { display: flex; gap: 2px; margin: 8px 0 4px; }
+.gauge i { flex: 1; height: 8px; background: var(--line); }
+.gauge i.c { background: var(--cold); } .gauge i.h { background: var(--hot); } .gauge i.n { background: var(--dim); }
+.gl { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--dim); letter-spacing: .08em; }
+.verdict { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+.statusbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; gap: 16px; padding: 4px 12px;
+  background: var(--head); border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim); overflow-x: auto; white-space: nowrap; }
+.statusbar kbd { font-family: inherit; color: var(--amber); }
+.regime, .statusbar { scrollbar-width: none; }
+.regime::-webkit-scrollbar, .statusbar::-webkit-scrollbar { display: none; }
+.scroll { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+
+.pos { color: var(--up); } .neg { color: var(--down); } .hot { color: var(--hot); } .cold { color: var(--cold); }
+.ivc { color: var(--iv); } .dim { color: var(--dim); } .amb { color: var(--amber); }
+.rm { color: var(--faint); padding: 0 4px; }
+.rm:hover { color: var(--down); }
+.foot { margin-top: 14px; color: var(--dim); font-size: 10.5px; line-height: 1.6; max-width: 1100px; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="mark"><b>IV</b>&nbsp;SCANNER</div>
-    <form id="f">
-      <input id="t" placeholder="Ticker — SPY, NVDA, TSLA…" autocomplete="off" spellcheck="false" autofocus>
-      <button id="go">Get IV</button>
-    </form>
-  </header>
-  <div class="recent" id="recent"></div>
-  <main id="out"><div class="msg">Enter any optionable ticker.</div></main>
-  <footer>
-    <q>The only math equation in this business is implied volatility.</q> — Tom Sosnoff<br>
-    IV is solved here with Black-76 from mid prices on put-call-parity forwards; 30-day IV interpolates total variance between the
-    expiries around 30 days (the VIX method). The vol signal is a fixed rule set about whether options are expensive or cheap;
-    it says nothing about which way the stock will move. Quotes from Yahoo Finance, ~15 min delayed. Educational tool, not investment advice.
-  </footer>
-</div>
+<header class="topbar">
+  <div class="brand">IV SCANNER<small>PRO · v2</small></div>
+  <form class="cmd" id="cmdf" autocomplete="off">
+    <b>&gt;</b><input id="cmd" spellcheck="false" placeholder="ticker · +TKR adds to watchlist · SCAN · press / to focus">
+  </form>
+  <span class="mode" id="mode">…</span>
+  <nav class="tabs">
+    <button data-tab="snap" class="on">1 SNAPSHOT</button>
+    <button data-tab="scan">2 SCANNER</button>
+  </nav>
+</header>
+<div class="regime" id="regime"><span>VIX TERM STRUCTURE loading…</span></div>
+
+<main>
+  <section id="snap"><div class="msg blink">INITIALIZING</div></section>
+  <section id="scan" class="hidden">
+    <div class="ctrl" id="scanctrl"></div>
+    <div class="panel"><div class="scroll" id="scantable"></div></div>
+  </section>
+  <div class="foot">
+    "The only math equation in this business is implied volatility." (Tom Sosnoff) ·
+    IV solved with Black-76 on put-call-parity forwards from mid prices. 30-day IV interpolates total variance (VIX method).
+    Deltas are Black-76 forward deltas. POP is risk-neutral and uses the expiry's ATM IV. Earnings move = extra variance in the first
+    post-earnings expiry over the last pre-earnings one. Vol signal = fixed rules about whether options are rich or cheap; it says nothing
+    about direction. Yahoo Finance data, ~15 min delayed. Educational tool, not investment advice.
+    <a href="https://github.com/marckaz/iv-scanner">Source</a>
+  </div>
+</main>
+
+<footer class="statusbar" id="status"></footer>
 
 <script>
+"use strict";
 const $ = (s) => document.querySelector(s);
-const pct = (x, d = 1) => x == null ? "—" : (x * 100).toFixed(d) + "%";
-const money = (x) => x == null ? "—" : "$" + x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ok = (x) => x != null && isFinite(x);
+const pct = (x, d = 1) => (ok(x) ? (x * 100).toFixed(d) + "%" : "—");
+const vp = (x, d = 1) => (ok(x) ? (x >= 0 ? "+" : "") + (x * 100).toFixed(d) : "—");
+const money = (x, d = 2) => (ok(x) ? "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
+const store = {
+  get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
 
-function getRecent() { try { return JSON.parse(localStorage.getItem("iv-recent") || "[]"); } catch { return []; } }
-function pushRecent(t) {
-  const r = [t, ...getRecent().filter(x => x !== t)].slice(0, 10);
-  try { localStorage.setItem("iv-recent", JSON.stringify(r)); } catch {}
-  drawRecent();
+const DEFAULT_WATCH = ["SPY", "QQQ", "IWM", "AAPL", "NVDA", "TSLA", "AMD", "META", "AMZN", "MSFT", "GLD", "TLT"];
+const PRESETS = {
+  INDEX: ["SPY", "QQQ", "IWM", "DIA", "SMH"],
+  MEGA: ["AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOGL", "TSLA", "AVGO"],
+  "HIGH IV": ["TSLA", "AMD", "COIN", "MSTR", "PLTR", "HOOD", "SMCI"],
+  MACRO: ["GLD", "SLV", "TLT", "USO", "HYG", "EEM", "FXI"],
+};
+
+const state = {
+  mode: null,          // "live" (local python server) or "static" (hosted snapshot)
+  manifest: null,
+  tab: "snap",
+  ticker: null,
+  data: null,
+  updated: null,
+  auto: store.get("ivp-auto", false),
+  builder: { struct: "strangle", delta: 16, wing: 2, exp: null },
+  watch: store.get("ivp-watch", DEFAULT_WATCH),
+  scan: {},
+  sort: store.get("ivp-sort", { key: "ivhv", dir: -1 }),
+};
+
+/* ------------------------------------------------------------ data layer */
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  let d;
+  try { d = await r.json(); } catch { throw new Error(r.ok ? "Bad response" : "HTTP " + r.status); }
+  if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+  return d;
 }
-function drawRecent() {
-  $("#recent").innerHTML = getRecent().map(t => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+async function detectMode() {
+  try { await getJSON("api/health"); state.mode = "live"; }
+  catch {
+    state.mode = "static";
+    try { state.manifest = await getJSON("data/manifest.json"); }
+    catch { state.manifest = { tickers: [], generated: null, errors: {} }; }
+  }
+  const m = $("#mode");
+  m.className = "mode " + state.mode;
+  m.textContent = state.mode === "live" ? "LIVE" : "SNAPSHOT";
+  m.title = state.mode === "live" ? "Running against the local engine: any ticker works." :
+    "Hosted snapshot of a fixed watchlist, refreshed on a schedule. Run locally for any ticker.";
 }
-$("#recent").addEventListener("click", e => { const t = e.target.dataset.t; if (t) { $("#t").value = t; run(t); } });
+function fetchTicker(t) {
+  if (state.mode === "live") return getJSON("api/iv?t=" + encodeURIComponent(t));
+  if (!state.manifest.tickers.includes(t))
+    return Promise.reject(new Error(`${t} isn't in the hosted watchlist. Hosted tickers: ${state.manifest.tickers.join(" ")}. Run the app locally for any ticker.`));
+  return getJSON("data/" + encodeURIComponent(t) + ".json");
+}
+const fetchMarket = () => getJSON(state.mode === "live" ? "api/market" : "data/market.json");
 
-$("#f").addEventListener("submit", e => { e.preventDefault(); const t = $("#t").value.trim().toUpperCase(); if (t) run(t); });
+/* ------------------------------------------------------------ math */
+function ncdf(x) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const d = 0.3989422804 * Math.exp(-x * x / 2);
+  const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x > 0 ? 1 - p : p;
+}
+function probBelow(X, F, iv, T) {   // risk-neutral P(S_T < X), lognormal around the forward
+  if (!(X > 0)) return 0;
+  const sd = iv * Math.sqrt(T);
+  return ncdf((Math.log(X / F) + 0.5 * sd * sd) / sd);
+}
+const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const nearest = (term, dte) => term.reduce((a, b) => (Math.abs(b.dte - dte) < Math.abs(a.dte - dte) ? b : a));
 
-async function run(t) {
-  $("#go").disabled = true;
-  $("#out").innerHTML = `<div class="msg">Pulling ${esc(t)} option chains and solving for IV…</div>`;
+/* ------------------------------------------------------------ tabs & commands */
+function setTab(t) {
+  state.tab = t;
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("#snap").classList.toggle("hidden", t !== "snap");
+  $("#scan").classList.toggle("hidden", t !== "scan");
+  if (t === "scan") {
+    renderScanCtrl();
+    renderScanTable();
+    state.watch.filter((x) => !state.scan[x]).forEach(scanOne);  // fetch anything not loaded yet
+  }
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+const parseTickers = (s) => s.split(/[\s,]+/).map((x) => x.replace(/[^A-Z0-9.\-^=]/g, "")).filter(Boolean).slice(0, 40);
+
+$("#cmdf").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const raw = $("#cmd").value.trim().toUpperCase();
+  $("#cmd").value = "";
+  $("#cmd").blur();
+  if (raw) runCommand(raw);
+});
+function runCommand(raw) {
+  if (raw === "SCAN") { setTab("scan"); scanAll(); return; }
+  if (raw.startsWith("+")) { const ts = parseTickers(raw.slice(1)); addWatch(ts); setTab("scan"); ts.forEach(scanOne); return; }
+  if (raw.startsWith("-")) { removeWatch(parseTickers(raw.slice(1))); setTab("scan"); return; }
+  const ts = parseTickers(raw);
+  if (ts.length > 1) { addWatch(ts); setTab("scan"); ts.forEach(scanOne); }
+  else if (ts.length === 1) loadTicker(ts[0]);
+}
+
+/* ------------------------------------------------------------ snapshot */
+let loadSeq = 0;
+async function loadTicker(t, quiet = false) {
+  const seq = ++loadSeq;
+  state.ticker = t;
+  if (!quiet) setTab("snap");
   history.replaceState(null, "", "?t=" + encodeURIComponent(t));
+  if (!quiet) $("#snap").innerHTML = `<div class="msg blink">LOADING ${esc(t)} · pulling chains · solving IV</div>`;
   try {
-    const res = await fetch("/api/iv?t=" + encodeURIComponent(t));
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || "Request failed");
-    render(d);
-    pushRecent(d.ticker);
+    const d = await fetchTicker(t);
+    if (seq !== loadSeq) return;
+    const keep = quiet && state.data && state.data.ticker === d.ticker && d.term.some((e) => e.expiry === state.builder.exp);
+    if (!keep) state.builder.exp = nearest(d.term, 45).expiry;
+    state.data = d;
+    state.scan[d.ticker] = { status: "ok", d };
+    state.updated = new Date();
+    renderSnap(d);
+    status();
   } catch (err) {
-    $("#out").innerHTML = `<div class="msg err">${esc(err.message)}</div>`;
-  } finally {
-    $("#go").disabled = false;
+    if (seq !== loadSeq || quiet) return;
+    $("#snap").innerHTML = `<div class="msg err">${esc(t)} · ${esc(err.message)}</div>`;
   }
 }
 
-function render(d) {
-  const iv = d.iv30, em = d.expected_move_30d;
-  const ratio = d.iv_hv_ratio;
-  const ratioTag = ratio == null ? "" : d.outlier_share > 0.3 ? "realized vol skewed by one big day" : ratio > 1.1 ? "IV above realized — options rich" : ratio < 0.9 ? "IV below realized — options cheap" : "IV ≈ realized";
-  const h = d.history;
-  const rankV = h.iv_rank == null ? "—" : Math.round(h.iv_rank * 100);
-  const rankS = h.iv_rank == null
-    ? `building history · ${h.days}/20 days logged`
-    : `pctl ${Math.round(h.iv_percentile * 100)} · ${pct(h.low, 0)}–${pct(h.high, 0)} over ${h.days}d`;
-  const earnSoon = d.earnings_in_days != null && d.earnings_in_days >= 0;
-  const near = d.term.reduce((a, b) => Math.abs(b.dte - 30) < Math.abs(a.dte - 30) ? b : a);
+const panel = (title, body, note = "") => `<div class="panel"><div class="ph"><span>${title}</span><em>${note}</em></div><div class="pb">${body}</div></div>`;
+const TONE = {
+  rich: ["hot", "SELL PREMIUM"], "lean-rich": ["hot", "LEAN SELL"], neutral: ["dim", "NO EDGE"],
+  "lean-cheap": ["cold", "LEAN BUY"], cheap: ["cold", "BUY PREMIUM"],
+};
 
-  $("#out").innerHTML = `
-    <section class="hero">
-      <div>
-        <div class="sym">${esc(d.ticker)}</div>
-        <div class="name">${esc(d.name || "")}</div>
-        <div class="spot">${money(d.spot)} · ${esc(d.asof)} · r ${pct(d.rate, 2)}</div>
-      </div>
-      <div class="big">
-        <div class="label">Implied volatility · 30-day</div>
-        <div class="num">${iv == null ? "—" : (iv * 100).toFixed(1)}<small>%</small></div>
-        <div class="move">1-SD 30-day move <b>±${money(em)}</b> → ${money(d.spot - em)} – ${money(d.spot + em)}</div>
-      </div>
-    </section>
+function renderSnap(d) {
+  const s = d.signal, h = d.history, ratio = d.iv_hv_ratio, ev = d.event;
+  const term3090 = ok(d.iv90) && ok(d.iv30) ? d.iv30 - d.iv90 : null;
+  const earnSoon = ok(d.earnings_in_days) && d.earnings_in_days >= 0;
+  const near = nearest(d.term, 30);
+  const em = d.expected_move_30d;
+  const warns = [...(s.warnings || [])];
+  if (d.live_quotes < 0.5) warns.push("Most options have no live bid/ask (market closed?). IV is solved from last trades and may be stale.");
+  if (d.outlier_share > 0.3) warns.push(`One day made up ${Math.round(d.outlier_share * 100)}% of 30-day realized variance. HV and IV/HV are distorted by an event gap.`);
+  if (state.mode === "static") warns.push(`Hosted snapshot from ${esc(d.asof)}. It refreshes on a schedule, not live.`);
 
-    <section class="stats">
-      <div class="stat"><div class="k">Realized vol 30d</div><div class="v">${pct(d.hv30)}</div><div class="s">20d ${pct(d.hv20)}</div></div>
-      <div class="stat"><div class="k">IV / HV</div><div class="v ${ratio > 1.1 ? "hot" : ratio < 0.9 ? "cold" : ""}">${ratio == null ? "—" : ratio.toFixed(2) + "×"}</div><div class="s">${ratioTag}</div></div>
-      <div class="stat"><div class="k">IV Rank</div><div class="v">${rankV}</div><div class="s">${rankS}</div></div>
-      <div class="stat"><div class="k">Put skew (1-SD)</div><div class="v">${d.skew_30d == null ? "—" : (d.skew_30d * 100 >= 0 ? "+" : "") + (d.skew_30d * 100).toFixed(1)}</div><div class="s">vol pts, puts over calls</div></div>
-      <div class="stat"><div class="k">Earnings</div><div class="v">${earnSoon ? d.earnings_in_days + "d" : "—"}</div><div class="s">${earnSoon ? esc(d.earnings) : "none scheduled"}</div></div>
-    </section>
-
-    ${signalPanel(d.signal)}
-
-    ${(d.signal.warnings || []).map(w => `<div class="notice">${esc(w)}</div>`).join("")}
-    ${d.live_quotes < 0.5 ? `<div class="notice">Most options have no live bid/ask right now (market closed?) — IV solved from last trade prices, which can be stale.</div>` : ""}
-
-    <section class="grid2">
-      <div class="card">
-        <h3>Term structure</h3>
-        <p>ATM IV by expiration. Dashed line = 30-day realized vol.</p>
-        ${termChart(d.term, d.hv30)}
-      </div>
-      <div class="card">
-        <h3>Smile · ${esc(d.smile_30d.expiry)}</h3>
-        <p>Out-of-the-money IV by strike, expiry nearest 30 days.</p>
-        ${smileChart(d.smile_30d)}
-      </div>
-    </section>
-
-    <section class="card tablecard">
-      <table>
-        <thead><tr><th>Expiry</th><th>DTE</th><th>ATM IV</th><th>±1-SD move</th><th>Straddle</th><th>Put 1-SD IV</th><th>Call 1-SD IV</th></tr></thead>
-        <tbody>${d.term.map(e => `
-          <tr class="${e === near ? "near" : ""}">
-            <td>${e.expiry}</td><td>${Math.round(e.dte)}</td><td>${pct(e.atm_iv)}</td>
-            <td>±${money(e.expected_move)}</td>
-            <td>${e.straddle == null ? "—" : money(e.straddle) + ` <span style="color:var(--dim)">@${e.straddle_strike}</span>`}</td>
-            <td>${pct(e.put_1sd_iv)}</td><td>${pct(e.call_1sd_iv)}</td>
-          </tr>`).join("")}</tbody>
-      </table>
-    </section>`;
+  $("#snap").innerHTML = `
+    <div class="board">
+      <div class="cell sym"><div class="k">${esc(d.name || "")}</div><div class="v">${esc(d.ticker)}</div>
+        <div class="s">${money(d.spot)} · ${esc(d.asof)} · r ${pct(d.rate, 2)}</div></div>
+      <div class="cell big"><div class="k">IV 30D</div><div class="v">${pct(d.iv30)}</div><div class="s">90D ${pct(d.iv90)}</div></div>
+      <div class="cell"><div class="k">IV Rank · Pctl</div>
+        <div class="v">${h.iv_rank == null ? "—" : Math.round(h.iv_rank * 100) + " · " + Math.round(h.iv_percentile * 100)}</div>
+        <div class="s">${h.iv_rank == null ? `building ${h.days}/20d` : `${h.days}d · ${pct(h.low, 0)}–${pct(h.high, 0)}`}</div></div>
+      <div class="cell"><div class="k">IV / HV30</div>
+        <div class="v ${ratio > 1.1 ? "hot" : ratio < 0.9 ? "cold" : ""}">${ok(ratio) ? ratio.toFixed(2) + "×" : "—"}</div>
+        <div class="s">HV30 ${pct(d.hv30)} · HV20 ${pct(d.hv20)}</div></div>
+      <div class="cell"><div class="k">IV vs 2Y HV</div><div class="v">${ok(d.iv_hv_pctl) ? ord(Math.round(d.iv_hv_pctl * 100)) : "—"}</div>
+        <div class="s">pctl of 30d realized</div></div>
+      <div class="cell"><div class="k">±1σ 30D</div><div class="v">${money(em)}</div>
+        <div class="s">±${pct(em / d.spot)} · ${money(d.spot - em, 0)}–${money(d.spot + em, 0)}</div></div>
+      <div class="cell"><div class="k">25Δ RR · Fly</div><div class="v ${d.rr25_30d < 0 ? "neg" : "pos"}">${vp(d.rr25_30d)}</div>
+        <div class="s">fly ${vp(d.fly25_30d)} · vol pts</div></div>
+      <div class="cell"><div class="k">Term 30−90</div><div class="v ${term3090 > 0 ? "hot" : ""}">${vp(term3090)}</div>
+        <div class="s">${term3090 == null ? "—" : term3090 > 0 ? "backwardation" : "contango"}</div></div>
+      <div class="cell"><div class="k">Earnings</div><div class="v">${earnSoon ? d.earnings_in_days + "d" : "—"}</div>
+        <div class="s">${ev && ev.move ? "implied ±" + pct(ev.move) : earnSoon ? esc(d.earnings) : "none scheduled"}</div></div>
+      <div class="cell"><div class="k">Vol signal</div><div class="v ${TONE[s.tone][0]}">${s.score > 0 ? "+" : ""}${s.score}</div>
+        <div class="s">${TONE[s.tone][1]}</div></div>
+    </div>
+    ${warns.map((w) => `<div class="warn">${esc(w)}</div>`).join("")}
+    <div class="g3">
+      ${panel("Term structure", termChart(d) + `<div class="legend"><span><i style="background:var(--iv)"></i>ATM</span><span><i style="background:var(--down)"></i>25Δ put</span><span><i style="background:var(--up)"></i>25Δ call</span><span><i style="background:var(--amber)"></i>HV30</span>${earnSoon ? '<span><i style="background:var(--hot)"></i>earnings</span>' : ""}</div>`, "IV by days to expiry")}
+      ${panel("Vol cone", coneChart(d) + `<div class="legend"><span><i style="background:rgba(255,176,0,.35)"></i>2y realized 25–75 / min–max</span><span><i style="background:var(--text)"></i>current HV</span><span><i style="background:var(--iv)"></i>IV</span></div>`, "is IV high vs what it usually realizes?")}
+      ${panel("Smile · " + esc(near.expiry), smileChart(near) + `<div class="legend"><span><i style="background:var(--cold)"></i>OTM puts</span><span><i style="background:var(--hot)"></i>OTM calls</span><span><i style="background:var(--amber)"></i>±1σ</span></div>`, Math.round(near.dte) + "d · IV by strike")}
+    </div>
+    <div class="panel" style="margin-top:10px">
+      <div class="ph"><span>Vol surface · by delta</span><em>click a row to load it in the trade builder · E = contains earnings</em></div>
+      <div class="scroll">${surfaceTable(d)}</div>
+    </div>
+    <div class="g3">
+      ${panel("Trade builder", '<div id="builder"></div>', "mid prices · risk-neutral POP")}
+      ${panel("Vol signal", signalBody(s), "options rich vs cheap")}
+      ${panel("Event & context", eventBody(d))}
+    </div>`;
+  renderBuilder();
 }
 
-function signalPanel(s) {
-  // gauge from -5 (cheap) to +5 (rich)
+function surfaceTable(d) {
+  const keys = ["p10", "p25", "atm_iv", "c25", "c10"];
+  const vals = d.term.flatMap((e) => keys.map((k) => e[k])).filter(ok);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const heat = (v) => (ok(v) ? `style="background:rgba(255,138,61,${(0.04 + 0.34 * (v - lo) / (hi - lo || 1)).toFixed(3)})"` : "");
+  const earn = d.earnings;
+  const rows = d.term.map((e) => `
+    <tr data-exp="${e.expiry}" class="${e.expiry === state.builder.exp ? "sel" : ""}">
+      <td>${e.expiry}${earn && e.expiry > earn ? ' <span class="tag hot">E</span>' : ""}</td>
+      <td>${Math.round(e.dte)}</td>
+      <td ${heat(e.p10)}>${pct(e.p10)}</td><td ${heat(e.p25)}>${pct(e.p25)}</td>
+      <td class="ivc" ${heat(e.atm_iv)}>${pct(e.atm_iv)}</td>
+      <td ${heat(e.c25)}>${pct(e.c25)}</td><td ${heat(e.c10)}>${pct(e.c10)}</td>
+      <td class="${e.rr25 < 0 ? "neg" : "pos"}">${vp(e.rr25)}</td><td>${vp(e.fly25)}</td>
+      <td>±${money(e.expected_move)}</td><td>${pct(e.expected_move / d.spot)}</td>
+      <td>${money(e.straddle)}<span class="dim"> @${e.straddle_strike ?? "—"}</span></td>
+    </tr>`).join("");
+  return `<table><thead><tr><th>EXPIRY</th><th>DTE</th><th>10Δ P</th><th>25Δ P</th><th>ATM</th><th>25Δ C</th><th>10Δ C</th>
+    <th>RR25</th><th>FLY25</th><th>±1σ</th><th>±1σ %</th><th>STRADDLE</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function signalBody(s) {
   const cells = [];
   for (let i = -5; i <= 5; i++) {
-    if (i === 0) { cells.push(`<i class="${s.score === 0 ? "on n" : ""}"></i>`); continue; }
-    const on = (s.score < 0 && i < 0 && i >= s.score) || (s.score > 0 && i > 0 && i <= s.score);
-    cells.push(`<i class="${on ? "on " + (i < 0 ? "c" : "h") : ""}"></i>`);
+    let c = "";
+    if (i === 0) c = s.score === 0 ? "n" : "";
+    else if (s.score < 0 && i < 0 && i >= s.score) c = "c";
+    else if (s.score > 0 && i > 0 && i <= s.score) c = "h";
+    cells.push(`<i class="${c}"></i>`);
   }
   const lv = s.one_sd;
   return `
-    <section class="signal ${s.tone}">
-      <div class="top">
-        <div>
-          <div class="tag">Vol signal · score ${s.score > 0 ? "+" : ""}${s.score}</div>
-          <div class="verdict">${esc(s.verdict)}</div>
-        </div>
-        <div class="gauge"><span>BUY PREMIUM</span>${cells.join("")}<span>SELL PREMIUM</span></div>
-      </div>
-      <div class="factors">${s.factors.map(f => `
-        <div class="factor">
-          <div class="h">${esc(f.label)} <b class="${f.points > 0 ? "p" : f.points < 0 ? "m" : ""}">${f.points > 0 ? "+" : ""}${f.points}</b></div>
-          <div class="val">${esc(f.value)}</div>
-          <div class="n">${esc(f.note)}</div>
-        </div>`).join("")}
-      </div>
-      <div class="sigfoot">
-        <div>
-          <div class="k">Strategies that fit this environment</div>
-          <ul>${s.strategies.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-        </div>
-        <div>
-          <div class="k">1-SD range · ${lv ? esc(lv.expiry) : "—"}</div>
-          <div class="lv">${lv ? money(lv.low) + " – " + money(lv.high) : "—"}</div>
-          <div class="s">The options market prices ~68% odds of finishing inside this range. Strikes near these edges are roughly 16-delta, where many premium sellers place short strikes.</div>
-        </div>
-      </div>
-    </section>`;
+    <div class="verdict ${TONE[s.tone][0]}">${esc(s.verdict)}</div>
+    <div class="gauge">${cells.join("")}</div><div class="gl"><span>BUY PREMIUM</span><span>SELL PREMIUM</span></div>
+    ${s.factors.map((f) => `<div class="factor"><div class="h"><span>${esc(f.label)} <span class="dim">${esc(f.value)}</span></span>
+      <b class="${f.points > 0 ? "hot" : f.points < 0 ? "cold" : "dim"}">${f.points > 0 ? "+" : ""}${f.points}</b></div>
+      <div class="n">${esc(f.note)}</div></div>`).join("")}
+    <div class="factor"><div class="h"><span>Fits</span></div><div class="n">${s.strategies.map(esc).join(" · ")}</div></div>
+    ${lv ? `<div class="factor" style="border:0"><div class="h"><span>±1σ range · ${esc(lv.expiry)}</span><b>${money(lv.low)} – ${money(lv.high)}</b></div></div>` : ""}`;
 }
 
-function axes(W, H, P, xs, ys, fx, fy, xfmt, yfmt) {
-  let s = "";
-  for (const y of ys) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${fy(y)}" y2="${fy(y)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${fy(y) + 3}" text-anchor="end">${yfmt(y)}</text>`;
-  for (const x of xs) s += `<text x="${fx(x)}" y="${H - 6}" text-anchor="middle">${xfmt(x)}</text>`;
-  return s;
-}
-function ticks(lo, hi, n) {
-  const step = (hi - lo) / n, out = [];
-  for (let i = 0; i <= n; i++) out.push(lo + step * i);
-  return out;
+function eventBody(d) {
+  const ev = d.event;
+  const earnSoon = ok(d.earnings_in_days) && d.earnings_in_days >= 0;
+  let e = `<div class="kv"><div>Next earnings</div><div>${earnSoon ? esc(d.earnings) + " · " + d.earnings_in_days + "d" : "none scheduled"}</div>`;
+  if (ev) {
+    e += `<div>Implied event move</div><div class="amb">${ev.move ? "±" + pct(ev.move) + " · ±" + money(ev.move_usd) : "not priced in yet"}</div>
+      <div>Pre-event IV</div><div>${pct(ev.pre_iv)} <span class="dim">${esc(ev.pre_expiry)}</span></div>
+      <div>Post-event IV</div><div>${pct(ev.post_iv)} <span class="dim">${esc(ev.post_expiry)}</span></div>
+      <div>Post-event straddle</div><div>${money(ev.post_straddle)}</div>`;
+  }
+  e += `<div>IV vs 2y realized</div><div>${ok(d.iv_hv_pctl) ? ord(Math.round(d.iv_hv_pctl * 100)) + " pctl" : "—"}</div>
+    <div>Realized 10/20/30</div><div>${d.cone.filter((c) => c.window <= 30).map((c) => pct(c.current, 0)).join(" / ")}</div>
+    <div>Risk-free (13w)</div><div>${pct(d.rate, 2)}</div>
+    <div>Live quotes</div><div>${pct(d.live_quotes, 0)}</div></div>`;
+  return e + `<div class="n dim" style="margin-top:8px;font-size:10.5px">Event move treats the last pre-earnings expiry's IV as normal vol; the
+    extra variance in the first post-earnings expiry is the market's priced earnings move (1σ). Expect IV in those expiries to drop after the report.</div>`;
 }
 
-function termChart(term, hv) {
-  const W = 440, H = 220, P = { l: 40, r: 12, t: 12, b: 24 };
-  const xs = term.map(e => e.dte), ys = term.map(e => e.atm_iv).concat(hv ? [hv] : []);
-  let y0 = Math.min(...ys) * 0.9, y1 = Math.max(...ys) * 1.08;
-  const x0 = 0, x1 = Math.max(...xs) * 1.04;
-  const fx = x => P.l + (x - x0) / (x1 - x0) * (W - P.l - P.r);
-  const fy = y => P.t + (1 - (y - y0) / (y1 - y0)) * (H - P.t - P.b);
-  const path = term.map((e, i) => `${i ? "L" : "M"}${fx(e.dte).toFixed(1)},${fy(e.atm_iv).toFixed(1)}`).join("");
-  let s = `<svg viewBox="0 0 ${W} ${H}">`;
-  s += axes(W, H, P, ticks(0, x1, 4).map(Math.round), ticks(y0, y1, 4), fx, fy, x => x + "d", y => (y * 100).toFixed(0) + "%");
-  if (hv) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${fy(hv)}" y2="${fy(hv)}" stroke="var(--hot)" stroke-dasharray="4 4" opacity=".8"/>`;
-  s += `<line x1="${fx(30)}" x2="${fx(30)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--dim)" opacity=".3"/>`;
-  s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-  for (const e of term) s += `<circle cx="${fx(e.dte)}" cy="${fy(e.atm_iv)}" r="3.5" fill="var(--bg)" stroke="var(--accent)" stroke-width="2"><title>${e.expiry}: ${pct(e.atm_iv)}</title></circle>`;
+/* ------------------------------------------------------------ trade builder */
+function pickLeg(chain, side, target, beyond) {
+  let rows = chain.filter((r) => r.t === side && r.mid > 0);
+  if (beyond != null) rows = rows.filter((r) => (side === "P" ? r.k < beyond : r.k > beyond));
+  if (!rows.length) return null;
+  return rows.reduce((b, r) => (Math.abs(Math.abs(r.d) - target) < Math.abs(Math.abs(b.d) - target) ? r : b));
+}
+function pickStrike(chain, side, targetK, beyond) {
+  const rows = chain.filter((r) => r.t === side && r.mid > 0 && (side === "P" ? r.k < beyond : r.k > beyond));
+  if (!rows.length) return null;
+  return rows.reduce((b, r) => (Math.abs(r.k - targetK) < Math.abs(b.k - targetK) ? r : b));
+}
+function niceNum(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x)));
+  return [1, 2, 2.5, 5, 10].reduce((b, n) => (Math.abs(n * p - x) < Math.abs(b * p - x) ? n : b), 1) * p;
+}
+const wingWidth = (F, pctOfSpot) => niceNum(F * pctOfSpot / 100);
+function buildTrade(e, b) {
+  const t = b.delta / 100;
+  const sp = b.struct !== "call" ? pickLeg(e.chain, "P", t) : null;
+  const sc = b.struct !== "put" ? pickLeg(e.chain, "C", t) : null;
+  if ((b.struct !== "call" && !sp) || (b.struct !== "put" && !sc)) return { error: "Not enough quotes near that delta for this expiry." };
+  const legs = [];
+  let credit = 0, natural = 0, width = null, maxLoss = null;
+  if (sp) { legs.push({ side: "SELL", ...sp }); credit += sp.mid; natural += sp.bid; }
+  if (sc) { legs.push({ side: "SELL", ...sc }); credit += sc.mid; natural += sc.bid; }
+  if (b.struct === "condor") {
+    // equal-width wings, the way condors are actually traded
+    const W = wingWidth(e.forward, b.wing);
+    const lp = pickStrike(e.chain, "P", sp.k - W, sp.k), lc = pickStrike(e.chain, "C", sc.k + W, sc.k);
+    if (!lp || !lc) return { error: "No wing strikes available that far out." };
+    legs.push({ side: "BUY", ...lp }, { side: "BUY", ...lc });
+    credit -= lp.mid + lc.mid;
+    natural -= lp.ask + lc.ask;
+    width = Math.max(sp.k - lp.k, lc.k - sc.k);
+    maxLoss = (width - credit) * 100;
+  } else if (b.struct === "put") {
+    maxLoss = (sp.k - credit) * 100;
+  }
+  const lo = sp ? sp.k - credit : null, hi = sc ? sc.k + credit : null;
+  const pb = (x) => probBelow(x, e.forward, e.atm_iv, e.T);
+  const pop = (hi != null ? pb(hi) : 1) - (lo != null ? pb(lo) : 0);
+  return { legs, credit, natural, width, maxLoss, lo, hi, pop, e, cw: width ? credit / width : null };
+}
+function renderBuilder() {
+  const d = state.data, el = $("#builder");
+  if (!d || !el) return;
+  const b = state.builder;
+  const e = d.term.find((x) => x.expiry === b.exp) || d.term[0];
+  const sel = (key, opts) => `<select data-b="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(b[key]) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const ctrl = `<div class="ctrl">
+    ${sel("struct", [["strangle", "Short strangle"], ["condor", "Iron condor"], ["put", "Short put"], ["call", "Short call"]])}
+    ${sel("delta", [10, 16, 20, 25, 30].map((v) => [v, v + "Δ shorts"]))}
+    ${b.struct === "condor" ? sel("wing", [1, 2, 4, 8].map((v) => [v, "$" + wingWidth(e.forward, v) + " wings"])) : ""}
+    ${sel("exp", d.term.map((x) => [x.expiry, `${x.expiry} · ${Math.round(x.dte)}d`]))}
+  </div>`;
+  const r = buildTrade(e, b);
+  if (r.error) { el.innerHTML = ctrl + `<div class="msg err" style="padding:8px 0">${esc(r.error)}</div>`; return; }
+  const lo = d.spot - e.expected_move, hi = d.spot + e.expected_move;
+  const outside = r.legs.filter((l) => l.side === "SELL").every((l) => (l.t === "P" ? l.k <= lo : l.k >= hi));
+  el.innerHTML = ctrl + `
+    <table class="legs"><tbody>${r.legs.map((l) => `<tr>
+      <td class="${l.side === "SELL" ? "hot" : "cold"}">${l.side}</td><td>${l.k} ${l.t === "P" ? "PUT" : "CALL"}</td>
+      <td>${Math.abs(l.d * 100).toFixed(0)}Δ</td><td class="ivc">${pct(l.iv)}</td>
+      <td class="dim">${l.bid.toFixed(2)} × ${l.ask.toFixed(2)}</td></tr>`).join("")}</tbody></table>
+    <div class="kv">
+      <div>Credit (mid)</div><div class="amb">${money(r.credit)} · ${money(r.credit * 100, 0)}/contract</div>
+      <div>Credit (natural)</div><div>${money(r.natural)}</div>
+      <div>Breakevens</div><div>${r.lo != null ? money(r.lo) : "—"} ↔ ${r.hi != null ? money(r.hi) : "—"}</div>
+      <div>POP</div><div class="${r.pop >= 0.6 ? "pos" : ""}">${pct(r.pop, 0)}</div>
+      <div>Max loss</div><div>${r.maxLoss != null ? money(r.maxLoss, 0) + (b.struct === "put" ? " (cash-secured)" : "") : '<span class="neg">undefined</span>'}</div>
+      ${r.cw != null ? `<div>Credit / width</div><div class="${r.cw >= 0.33 ? "pos" : ""}">${pct(r.cw, 0)} of $${r.width}</div>` : ""}
+      <div>50% profit target</div><div>${money(r.credit / 2)}</div>
+      <div>Shorts vs ±1σ (${money(e.expected_move, 0)})</div><div class="${outside ? "pos" : "hot"}">${outside ? "outside expected move" : "inside expected move"}</div>
+    </div>`;
+}
+document.addEventListener("change", (ev) => {
+  const k = ev.target.dataset && ev.target.dataset.b;
+  if (!k) return;
+  state.builder[k] = k === "delta" || k === "wing" ? +ev.target.value : ev.target.value;
+  renderBuilder();
+  document.querySelectorAll("#snap tr[data-exp]").forEach((tr) => tr.classList.toggle("sel", tr.dataset.exp === state.builder.exp));
+});
+$("#snap").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr[data-exp]");
+  if (!tr) return;
+  state.builder.exp = tr.dataset.exp;
+  document.querySelectorAll("#snap tr[data-exp]").forEach((x) => x.classList.toggle("sel", x === tr));
+  renderBuilder();
+});
+
+/* ------------------------------------------------------------ charts */
+function chart(o) {
+  const W = 440, H = 200, P = { l: 34, r: 8, t: 8, b: 20 };
+  const X = (x) => P.l + (x - o.x0) / (o.x1 - o.x0 || 1) * (W - P.l - P.r);
+  const Y = (y) => P.t + (1 - (y - o.y0) / (o.y1 - o.y0 || 1)) * (H - P.t - P.b);
+  const f = (n) => n.toFixed(1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = o.y0 + (o.y1 - o.y0) * i / 4;
+    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${f(Y(y))}" y2="${f(Y(y))}" stroke="#161c23"/><text x="${P.l - 4}" y="${f(Y(y) + 3)}" text-anchor="end">${(y * 100).toFixed(0)}%</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const x = o.x0 + (o.x1 - o.x0) * i / 4;
+    s += `<text x="${f(X(x))}" y="${H - 6}" text-anchor="middle">${o.xfmt(x)}</text>`;
+  }
+  (o.bands || []).forEach((b) => {
+    const top = b.pts.map((p) => `${f(X(p[0]))},${f(Y(p[2]))}`), bot = b.pts.slice().reverse().map((p) => `${f(X(p[0]))},${f(Y(p[1]))}`);
+    s += `<polygon points="${top.concat(bot).join(" ")}" fill="${b.fill}"/>`;
+  });
+  (o.vlines || []).forEach((v) => { if (v.x >= o.x0 && v.x <= o.x1) s += `<line x1="${f(X(v.x))}" x2="${f(X(v.x))}" y1="${P.t}" y2="${H - P.b}" stroke="${v.color}" stroke-dasharray="${v.dash || ""}"/>`; });
+  (o.hlines || []).forEach((v) => { if (ok(v.y)) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${f(Y(v.y))}" y2="${f(Y(v.y))}" stroke="${v.color}" stroke-dasharray="${v.dash || ""}"/>`; });
+  (o.series || []).forEach((se) => {
+    const pts = se.pts.filter((p) => ok(p[1]) && p[0] >= o.x0 && p[0] <= o.x1);
+    if (pts.length > 1 && !se.noline) s += `<path d="${pts.map((p, i) => (i ? "L" : "M") + f(X(p[0])) + "," + f(Y(p[1]))).join("")}" fill="none" stroke="${se.color}" stroke-width="${se.w || 1.5}" stroke-dasharray="${se.dash || ""}"/>`;
+    if (se.dots) pts.forEach((p) => { s += `<circle cx="${f(X(p[0]))}" cy="${f(Y(p[1]))}" r="${se.r || 2.4}" fill="${p[3] || se.color}"><title>${esc(p[2] || "")}</title></circle>`; });
+  });
   return s + "</svg>";
 }
-
-function smileChart(sm) {
-  const W = 440, H = 220, P = { l: 40, r: 12, t: 12, b: 24 };
-  const F = sm.forward;
-  const pts = sm.points.filter(([k]) => k > F * 0.75 && k < F * 1.25);
-  if (pts.length < 3) return `<div class="msg">Not enough quotes to draw a smile.</div>`;
-  const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
-  const ivs = pts.map(p => p[1]);
-  const y0 = Math.min(...ivs) * 0.92, y1 = Math.max(...ivs) * 1.05;
-  const fx = x => P.l + (x - x0) / (x1 - x0) * (W - P.l - P.r);
-  const fy = y => P.t + (1 - (y - y0) / (y1 - y0)) * (H - P.t - P.b);
-  let s = `<svg viewBox="0 0 ${W} ${H}">`;
-  s += axes(W, H, P, ticks(x0, x1, 4), ticks(y0, y1, 4), fx, fy, x => Math.round(x), y => (y * 100).toFixed(0) + "%");
-  s += `<line x1="${fx(F)}" x2="${fx(F)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--dim)" stroke-dasharray="3 3" opacity=".6"/>`;
-  s += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${fx(p[0]).toFixed(1)},${fy(p[1]).toFixed(1)}`).join("")}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
-  for (const [k, v] of pts) s += `<circle cx="${fx(k)}" cy="${fy(v)}" r="2" fill="${k < F ? "var(--cold)" : "var(--hot)"}"><title>${k}: ${pct(v)}</title></circle>`;
-  return s + "</svg>";
+function yRange(vals, lo = 0.9, hi = 1.06) {
+  const v = vals.filter(ok);
+  if (!v.length) return [0, 1];
+  return [Math.min(...v) * lo, Math.max(...v) * hi];
+}
+function termChart(d) {
+  const t = d.term;
+  const [y0, y1] = yRange(t.flatMap((e) => [e.atm_iv, e.p25, e.c25]).concat([d.hv30]));
+  const x1 = Math.max(...t.map((e) => e.dte)) * 1.03;
+  return chart({
+    x0: 0, x1, y0, y1, xfmt: (x) => Math.round(x) + "d",
+    hlines: [{ y: d.hv30, color: "var(--amber)", dash: "3 3" }],
+    vlines: [{ x: 30, color: "#27303b" }].concat(d.earnings_in_days >= 0 ? [{ x: d.earnings_in_days, color: "var(--hot)", dash: "2 3" }] : []),
+    series: [
+      { pts: t.map((e) => [e.dte, e.p25]), color: "var(--down)", w: 1 },
+      { pts: t.map((e) => [e.dte, e.c25]), color: "var(--up)", w: 1 },
+      { pts: t.map((e) => [e.dte, e.atm_iv, `${e.expiry} ATM ${pct(e.atm_iv)}`]), color: "var(--iv)", w: 2, dots: true },
+    ],
+  });
+}
+function coneChart(d) {
+  const c = d.cone;
+  if (!c || c.length < 2) return '<div class="msg">Not enough price history for a cone.</div>';
+  const x0 = 5, x1 = 125;
+  const ivPts = d.term.filter((e) => e.dte >= x0 && e.dte <= x1).map((e) => [e.dte, e.atm_iv, `${e.expiry} IV ${pct(e.atm_iv)}`]);
+  const [y0, y1] = yRange(c.flatMap((r) => [r.min, r.max]).concat(ivPts.map((p) => p[1])), 0.85, 1.04);
+  return chart({
+    x0, x1, y0, y1, xfmt: (x) => Math.round(x) + "d",
+    bands: [
+      { pts: c.map((r) => [r.window, r.min, r.max]), fill: "rgba(255,176,0,.07)" },
+      { pts: c.map((r) => [r.window, r.p25, r.p75]), fill: "rgba(255,176,0,.17)" },
+    ],
+    series: [
+      { pts: c.map((r) => [r.window, r.median]), color: "var(--amber)", w: 1, dash: "3 3" },
+      { pts: c.map((r) => [r.window, r.current, `HV${r.window} now ${pct(r.current)}`]), color: "var(--text)", w: 1, dots: true },
+      { pts: ivPts, color: "var(--iv)", w: 2, dots: true },
+    ],
+  });
+}
+function smileChart(e) {
+  const pts = e.chain.filter((r) => Math.abs(r.d) >= 0.05).sort((a, b) => a.k - b.k);
+  if (pts.length < 3) return '<div class="msg">Not enough quotes to draw a smile.</div>';
+  const sd = e.atm_iv * Math.sqrt(e.T);
+  const x0 = pts[0].k, x1 = pts[pts.length - 1].k;
+  const [y0, y1] = yRange(pts.map((r) => r.iv), 0.92, 1.05);
+  return chart({
+    x0, x1, y0, y1, xfmt: (x) => Math.round(x),
+    vlines: [{ x: e.forward, color: "var(--dim)", dash: "2 3" },
+      { x: e.forward * Math.exp(-sd), color: "rgba(255,176,0,.5)", dash: "4 3" },
+      { x: e.forward * Math.exp(sd), color: "rgba(255,176,0,.5)", dash: "4 3" }],
+    series: [{ pts: pts.map((r) => [r.k, r.iv, `${r.k} ${r.t} ${Math.abs(r.d * 100).toFixed(0)}Δ · ${pct(r.iv)}`, r.t === "P" ? "var(--cold)" : "var(--hot)"]), color: "#3a4653", w: 1, dots: true }],
+  });
 }
 
-drawRecent();
-const q = new URLSearchParams(location.search).get("t");
-if (q) { $("#t").value = q.toUpperCase(); run(q.toUpperCase()); }
+/* ------------------------------------------------------------ scanner */
+const COLS = [
+  ["sym", "SYM"], ["last", "LAST"], ["iv", "IV30"], ["ivr", "IVR"], ["ivhv", "IV/HV"], ["hv", "HV30"], ["pctl", "IV vs HV2Y"],
+  ["em", "±1σ 30D"], ["rr", "RR25"], ["term", "30−90"], ["earn", "EARN"], ["sig", "SIGNAL"],
+];
+function scanVal(t, k) {
+  const d = state.scan[t] && state.scan[t].d;
+  if (k === "sym") return t;
+  if (!d) return null;
+  switch (k) {
+    case "last": return d.spot;
+    case "iv": return d.iv30;
+    case "ivr": return d.history.iv_rank;
+    case "ivhv": return d.iv_hv_ratio;
+    case "hv": return d.hv30;
+    case "pctl": return d.iv_hv_pctl;
+    case "em": return d.expected_move_30d / d.spot;
+    case "rr": return d.rr25_30d;
+    case "term": return ok(d.iv90) ? d.iv30 - d.iv90 : null;
+    case "earn": return d.earnings_in_days >= 0 ? d.earnings_in_days : null;
+    case "sig": return d.signal.score;
+  }
+  return null;
+}
+function renderScanCtrl() {
+  const live = state.mode === "live";
+  $("#scanctrl").innerHTML = `
+    <button class="btn pri" data-act="scan">SCAN ${live ? "WATCHLIST" : "ALL"}</button>
+    ${live ? Object.keys(PRESETS).map((p) => `<button class="btn" data-preset="${p}">${p}</button>`).join("") : ""}
+    ${live ? `<form id="addf"><input id="addt" placeholder="+ ADD TICKER" spellcheck="false"></form>` : ""}
+    <span class="dim" id="scancount"></span>
+    ${live ? "" : `<span class="dim">Hosted snapshot · generated ${esc(state.manifest.generated || "—")} · run locally to scan any ticker</span>`}`;
+  const f = $("#addf");
+  if (f) f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ts = parseTickers($("#addt").value.toUpperCase());
+    $("#addt").value = "";
+    addWatch(ts);
+    ts.forEach(scanOne);
+  });
+}
+function renderScanTable() {
+  if (state.tab !== "scan") return;
+  const { key, dir } = state.sort;
+  const list = state.watch.slice().sort((a, b) => {
+    const va = scanVal(a, key), vb = scanVal(b, key);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+  });
+  const done = state.watch.filter((t) => state.scan[t] && state.scan[t].d).length;
+  const cnt = $("#scancount");
+  if (cnt) cnt.textContent = `${done}/${state.watch.length} loaded`;
+  const head = COLS.map(([k, l]) => `<th data-sort="${k}" class="${k === key ? "sorted" : ""}">${l}${k === key ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + (state.mode === "live" ? "<th></th>" : "");
+  const rows = list.map((t) => {
+    const st = state.scan[t] || {};
+    const d = st.d;
+    const rm = state.mode === "live" ? `<td><a href="#" class="rm" data-rm="${esc(t)}" title="Remove">✕</a></td>` : "";
+    if (!d) {
+      const msg = st.status === "err" ? `<span class="neg">${esc(st.err)}</span>` : st.status === "loading" ? '<span class="blink">loading</span>' : "—";
+      return `<tr data-t="${esc(t)}"><td class="amb">${esc(t)}</td><td colspan="${COLS.length - 1}" style="text-align:left">${msg}</td>${rm}</tr>`;
+    }
+    const v = (k) => scanVal(t, k);
+    const ratio = v("ivhv"), sig = d.signal;
+    return `<tr data-t="${esc(t)}" style="${st.status === "loading" ? "opacity:.55" : ""}">
+      <td class="amb">${esc(t)}</td><td>${money(v("last"))}</td><td class="ivc">${pct(v("iv"))}</td>
+      <td>${v("ivr") == null ? `<span class="dim">${d.history.days}/20d</span>` : Math.round(v("ivr") * 100)}</td>
+      <td class="${ratio > 1.1 ? "hot" : ratio < 0.9 ? "cold" : ""}">${ok(ratio) ? ratio.toFixed(2) : "—"}</td>
+      <td>${pct(v("hv"))}</td><td>${ok(v("pctl")) ? Math.round(v("pctl") * 100) : "—"}</td>
+      <td>±${pct(v("em"))}</td><td class="${v("rr") < 0 ? "neg" : "pos"}">${vp(v("rr"))}</td>
+      <td class="${v("term") > 0 ? "hot" : ""}">${vp(v("term"))}</td>
+      <td>${v("earn") == null ? "—" : (v("earn") <= 35 ? `<span class="hot">${v("earn")}d</span>` : v("earn") + "d")}</td>
+      <td class="${TONE[sig.tone][0]}">${sig.score > 0 ? "+" : ""}${sig.score} ${TONE[sig.tone][1]}</td>${rm}</tr>`;
+  }).join("");
+  $("#scantable").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+$("#scan").addEventListener("click", (ev) => {
+  const a = ev.target.closest("[data-act],[data-preset],[data-rm],th[data-sort],tr[data-t]");
+  if (!a) return;
+  if (a.dataset.act === "scan") return scanAll();
+  if (a.dataset.preset) { state.watch = PRESETS[a.dataset.preset].slice(); store.set("ivp-watch", state.watch); renderScanTable(); return scanAll(); }
+  if (a.dataset.rm) { ev.preventDefault(); return removeWatch([a.dataset.rm]); }
+  if (a.dataset.sort) {
+    const k = a.dataset.sort;
+    state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === "sym" ? 1 : -1) };
+    store.set("ivp-sort", state.sort);
+    return renderScanTable();
+  }
+  if (a.dataset.t && state.scan[a.dataset.t] && state.scan[a.dataset.t].d) {
+    state.data = null;
+    loadTicker(a.dataset.t);
+  }
+});
+function addWatch(ts) {
+  if (state.mode !== "live") return;
+  ts.forEach((t) => { if (!state.watch.includes(t)) state.watch.push(t); });
+  store.set("ivp-watch", state.watch);
+  renderScanTable();
+}
+function removeWatch(ts) {
+  state.watch = state.watch.filter((t) => !ts.includes(t));
+  store.set("ivp-watch", state.watch);
+  renderScanTable();
+}
+const queue = [];
+let active = 0;
+function scanOne(t) {
+  if (queue.includes(t) || (state.scan[t] && state.scan[t].status === "loading")) return;
+  state.scan[t] = { ...(state.scan[t] || {}), status: "loading" };
+  queue.push(t);
+  pump();
+  renderScanTable();
+}
+function pump() {
+  while (active < 3 && queue.length) {
+    const t = queue.shift();
+    active++;
+    fetchTicker(t)
+      .then((d) => { state.scan[t] = { status: "ok", d }; state.updated = new Date(); })
+      .catch((e) => { state.scan[t] = { status: "err", err: e.message, d: state.scan[t] && state.scan[t].d }; })
+      .finally(() => { active--; renderScanTable(); status(); pump(); });
+  }
+}
+function scanAll() { state.watch.forEach(scanOne); }
+
+/* ------------------------------------------------------------ market strip */
+async function loadMarket() {
+  try {
+    const m = await fetchMarket();
+    const q = m.quotes || {};
+    const one = (k) => {
+      const v = q[k];
+      if (!v) return `<span>${k} <b>—</b></span>`;
+      const c = v.chg;
+      return `<span>${k} <b>${v.last.toFixed(2)}</b> <span class="${c > 0 ? "neg" : c < 0 ? "pos" : "dim"}">${ok(c) ? (c >= 0 ? "+" : "") + c.toFixed(2) : ""}</span></span>`;
+    };
+    const reg = m.regime;
+    const regCls = reg === "backwardation" ? "neg" : reg === "flat" ? "hot" : "pos";
+    $("#regime").innerHTML = `<span class="amb">VOL REGIME</span>${["VIX9D", "VIX", "VIX3M", "VVIX"].map(one).join("")}
+      <span>VIX/VIX3M <b>${ok(m.vix_vix3m) ? m.vix_vix3m.toFixed(2) : "—"}</b></span>
+      <span>9D/30D <b>${ok(m.vix9d_vix) ? m.vix9d_vix.toFixed(2) : "—"}</b></span>
+      <span class="${regCls}">${reg ? reg.toUpperCase() : "—"}${reg === "backwardation" ? " · STRESS" : reg === "contango" ? " · CALM" : reg === "flat" ? " · CAUTION" : ""}</span>`;
+  } catch {
+    $("#regime").innerHTML = '<span class="dim">VIX data unavailable</span>';
+  }
+}
+
+/* ------------------------------------------------------------ status bar, hotkeys, auto-refresh */
+const etFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function marketOpen() {
+  const parts = Object.fromEntries(etFmt.formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const mins = (+parts.hour % 24) * 60 + +parts.minute;
+  return !["Sat", "Sun"].includes(parts.weekday) && mins >= 570 && mins < 960;
+}
+function status() {
+  const now = etFmt.format(new Date());
+  const open = marketOpen();
+  $("#status").innerHTML = `
+    <span>${now} ET</span>
+    <span class="${open ? "pos" : "dim"}">● ${open ? "MARKET OPEN" : "MARKET CLOSED"}</span>
+    <span>AUTO ${state.auto ? '<span class="pos">ON 60s</span>' : "OFF"}</span>
+    <span>UPDATED ${state.updated ? state.updated.toLocaleTimeString() : "—"}</span>
+    <span><kbd>/</kbd> command <kbd>1</kbd> snapshot <kbd>2</kbd> scanner <kbd>R</kbd> refresh <kbd>A</kbd> auto <kbd>Esc</kbd> blur</span>`;
+}
+function refresh() {
+  loadMarket();
+  if (state.tab === "snap" && state.ticker) loadTicker(state.ticker, true);
+  if (state.tab === "scan") scanAll();
+}
+function toggleAuto() { state.auto = !state.auto; store.set("ivp-auto", state.auto); status(); }
+document.addEventListener("keydown", (e) => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "");
+  if (e.key === "Escape") { if (document.activeElement) document.activeElement.blur(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "/") { e.preventDefault(); $("#cmd").focus(); }
+  else if (e.key === "1") setTab("snap");
+  else if (e.key === "2") setTab("scan");
+  else if (e.key === "r" || e.key === "R") refresh();
+  else if (e.key === "a" || e.key === "A") toggleAuto();
+});
+setInterval(status, 1000);
+setInterval(() => { if (state.auto) refresh(); }, 60000);
+
+/* ------------------------------------------------------------ boot */
+(async function boot() {
+  status();
+  await detectMode();
+  if (state.mode === "static") state.watch = state.manifest.tickers.slice();
+  loadMarket();
+  const q = (new URLSearchParams(location.search).get("t") || "").toUpperCase();
+  loadTicker(parseTickers(q)[0] || (state.mode === "static" ? state.watch[0] : "SPY") || "SPY");
+})();
 </script>
 </body>
 </html>
