@@ -120,6 +120,11 @@ def summary(d: dict, stale: bool = False) -> dict:
     out = {k: d.get(k) for k in keep}
     out["history"] = {"iv_rank": h.get("iv_rank"), "iv_percentile": h.get("iv_percentile"), "days": h.get("days")}
     out["signal"] = {"score": s["score"], "tone": s["tone"]}
+    o = d.get("outlook") or {}
+    lean = o.get("lean")
+    out["lean"] = {"score": lean["score"], "tone": lean["tone"], "max": lean["max"]} if lean else None
+    m = next((h for h in o.get("horizons", []) if h["label"] == "1M"), None)
+    out["p_up_30"] = m["p_up"] if m else None
     out["summary"] = True
     out["stale"] = stale
     return out

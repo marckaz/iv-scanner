@@ -149,6 +149,17 @@ def print_report(d: dict):
     if s.get("one_sd"):
         lv = s["one_sd"]
         print(f"    1-SD range to {lv['expiry']}: {money(lv['low'])} – {money(lv['high'])}")
+    o = d.get("outlook") or {}
+    if o.get("horizons"):
+        L = o["lean"]
+        print(f"\n  DIRECTION LEAN  [{L['score']:+d} of ±{L['max']}]  {L['label']}  (trend/flow read, not a prediction)")
+        for f in L["factors"]:
+            print(f"    {f['points']:+d}  {f['label']:<20} {f['value']:<14} {f['note']}")
+        print("\n  Horizon   ±1-SD move       68% range            Median    Odds up   Lean target")
+        for h in o["horizons"]:
+            rng = f"{money(h['lo1'])} – {money(h['hi1'])}"
+            print(f"  {h['label']:<6} {money(h['em']):>9} {h['em_pct'] * 100:5.1f}%  {rng:<22} {money(h['median']):>9}"
+                  f"   {h['p_up'] * 100:5.0f}%   {money(h['lean_target']):>9}")
     print("\n  Expiry       DTE   ATM IV   ±1-SD move   Straddle")
     for e in d["term"]:
         print(f"  {e['expiry']}  {e['dte']:>5.0f}   {pct(e['atm_iv']):>6}   {money(e['expected_move']):>10}   {money(e['straddle']):>8}")

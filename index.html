@@ -52,7 +52,7 @@ main { padding: 10px 12px 44px; }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 @media (max-width: 1050px) { .g3 { grid-template-columns: 1fr; } }
 
-.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); background: var(--panel); border: 1px solid var(--line); }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); background: var(--panel); border: 1px solid var(--line); }
 .cell { padding: 8px 12px; box-shadow: 1px 1px 0 var(--line); min-width: 0; }
 .cell .k { font-size: 9.5px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell .v { font-size: 17px; font-weight: 500; margin-top: 2px; white-space: nowrap; }
@@ -100,6 +100,13 @@ svg text { font: 9.5px var(--mono); fill: var(--dim); }
 .gauge i.c { background: var(--cold); } .gauge i.h { background: var(--hot); } .gauge i.n { background: var(--dim); }
 .gl { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--dim); letter-spacing: .08em; }
 .verdict { font-size: 14px; font-weight: 700; margin-top: 2px; }
+.gauge i.u { background: var(--up); } .gauge i.d { background: var(--down); }
+table.tight td, table.tight th { padding: 4px 5px; }
+table.tight td { font-size: 11.5px; }
+.col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.g2o { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+@media (max-width: 1050px) { .g2o { grid-template-columns: 1fr; } }
+.lt { font-size: 12px; margin-top: 8px; padding: 6px 8px; background: #000; border: 1px solid var(--line2); }
 
 .statusbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; gap: 16px; padding: 4px 12px;
   background: var(--head); border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim); overflow-x: auto; white-space: nowrap; }
@@ -349,10 +356,13 @@ function renderSnap(d) {
         <div class="s">${term3090 == null ? "—" : term3090 > 0 ? "backwardation" : "contango"}</div></div>
       <div class="cell"><div class="k">Earnings</div><div class="v">${earnSoon ? d.earnings_in_days + "d" : "—"}</div>
         <div class="s">${ev && ev.move ? "implied ±" + pct(ev.move) : earnSoon ? esc(d.earnings) : "none scheduled"}</div></div>
+      <div class="cell"><div class="k">Direction lean</div><div class="v ${LEAN[(leanOf(d) || {}).tone || "neutral"][0]}">${leanOf(d) ? (leanOf(d).score > 0 ? "+" : "") + leanOf(d).score : "—"}</div>
+        <div class="s">${leanOf(d) ? LEAN[leanOf(d).tone][1] : "—"}</div></div>
       <div class="cell"><div class="k">Vol signal</div><div class="v ${TONE[s.tone][0]}">${s.score > 0 ? "+" : ""}${s.score}</div>
         <div class="s">${TONE[s.tone][1]}</div></div>
     </div>
     ${warns.map((w) => `<div class="warn">${esc(w)}</div>`).join("")}
+    ${outlookSection(d)}
     <div class="g3">
       ${panel("Term structure", termChart(d) + `<div class="legend"><span><i style="background:var(--iv)"></i>ATM</span><span><i style="background:var(--down)"></i>25Δ put</span><span><i style="background:var(--up)"></i>25Δ call</span><span><i style="background:var(--amber)"></i>HV30</span>${earnSoon ? '<span><i style="background:var(--hot)"></i>earnings</span>' : ""}</div>`, "IV by days to expiry")}
       ${panel("Vol cone", coneChart(d) + `<div class="legend"><span><i style="background:rgba(255,176,0,.35)"></i>2y realized 25–75 / min–max</span><span><i style="background:var(--text)"></i>current HV</span><span><i style="background:var(--iv)"></i>IV</span></div>`, "is IV high vs what it usually realizes?")}
@@ -441,6 +451,114 @@ function eventBody(d) {
     <div>Live quotes</div><div>${pct(d.live_quotes, 0)}</div></div>`;
   return e + `<div class="n dim" style="margin-top:8px;font-size:10.5px">Event move treats the last pre-earnings expiry's IV as normal vol; the
     extra variance in the first post-earnings expiry is the market's priced earnings move (1σ). Expect IV in those expiries to drop after the report.</div>`;
+}
+
+/* ------------------------------------------------------------ outlook */
+const LEAN = {
+  up: ["pos", "BULLISH"], "lean-up": ["pos", "LEANING UP"], neutral: ["dim", "NO CLEAR LEAN"],
+  "lean-down": ["neg", "LEANING DOWN"], down: ["neg", "BEARISH"],
+};
+const leanOf = (d) => d.lean || (d.outlook && d.outlook.lean) || null;
+const horizon = (d, label) => ((d.outlook && d.outlook.horizons) || []).find((h) => h.label === label) || null;
+const pUp30 = (d) => (d.p_up_30 != null ? d.p_up_30 : (horizon(d, "1M") || {}).p_up);
+const chg = (x, base) => `${x >= base ? "+" : ""}${pct(x / base - 1)}`;
+const fmtPx = (y) => "$" + (y >= 1000 ? Math.round(y).toLocaleString() : y >= 100 ? y.toFixed(0) : y.toFixed(2));
+
+function outlookSection(d) {
+  const o = d.outlook;
+  if (!o || !o.horizons || !o.horizons.length) return "";
+  const L = o.lean;
+  return `<div class="g2o"><div class="col">
+      ${panel("Outlook · where price can go", outlookChart(d) + `<div class="legend">
+        <span><i style="background:var(--text)"></i>last 3 months</span>
+        <span><i style="background:rgba(63,208,255,.45);height:8px"></i>68% range (±1σ)</span>
+        <span><i style="background:rgba(63,208,255,.18);height:8px"></i>95% range (±2σ)</span>
+        <span><i style="background:var(--amber)"></i>options-implied median</span>
+        <span><i style="background:var(--${L.tone.includes("up") ? "up" : L.tone.includes("down") ? "down" : "dim"})"></i>lean path</span></div>`,
+        "ranges from the option prices, skew included")}
+      <div class="panel">
+        <div class="ph"><span>Expected moves by horizon</span><em>odds are risk-neutral, from the full smile</em></div>
+        <div class="scroll">${horizonTable(d)}</div>
+      </div></div>
+      ${panel("Direction lean", leanBody(d), "trend · momentum · skew · flow")}
+    </div>`;
+}
+
+function outlookChart(d) {
+  const o = d.outlook;
+  const cone = [[0, d.spot, d.spot, d.spot, d.spot, d.spot, d.spot]].concat((o.cone || []).filter((c) => c[0] <= 92));
+  if (cone.length < 3) return '<div class="msg">Not enough expirations to draw the outlook.</div>';
+  const path = o.path || [];
+  const x0 = path.length ? Math.max(path[0][0], -95) : -90, x1 = cone[cone.length - 1][0];
+  const vals = cone.flatMap((c) => [c[1], c[5]]).concat(path.map((p) => p[1]));
+  const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.04;
+  const L = o.lean, lc = L.tone.includes("up") ? "var(--up)" : L.tone.includes("down") ? "var(--down)" : "var(--dim)";
+  const end = cone[cone.length - 1];
+  const earn = ok(d.earnings_in_days) && d.earnings_in_days >= 0 && d.earnings_in_days <= x1 ? [{ x: d.earnings_in_days, color: "var(--hot)", dash: "2 3" }] : [];
+  const ticks = [-90, -60, -30, 0, 30, 60, 90].filter((x) => x >= x0 - 1 && x <= x1 + 1);
+  const marks = o.horizons.filter((h) => h.days >= 7 && h.days <= x1);
+  return chart({
+    W: 900, H: 300, pl: 52, pr: 64, x0, x1, y0: lo - pad, y1: hi + pad, xticks: ticks,
+    xfmt: (x) => (Math.round(x) === 0 ? "today" : (x > 0 ? "+" : "") + Math.round(x) + "d"), yfmt: fmtPx,
+    bands: [{ pts: cone.map((c) => [c[0], c[1], c[5]]), fill: "rgba(63,208,255,.08)" },
+      { pts: cone.map((c) => [c[0], c[2], c[4]]), fill: "rgba(63,208,255,.17)" }],
+    vlines: [{ x: 0, color: "#27303b" }].concat(earn),
+    hlines: [{ y: d.spot, color: "#2c3540", dash: "2 3" }],
+    series: [
+      { pts: path.map((p) => [p[0], p[1], `${p[0] === 0 ? "today" : -p[0] + "d ago"} · ${money(p[1])}`]), color: "var(--text)", w: 1.3 },
+      { pts: cone.map((c) => [c[0], c[3]]), color: "var(--amber)", w: 1, dash: "3 3" },
+      { pts: cone.map((c) => [c[0], c[6]]), color: lc, w: 1.8, dash: "7 4" },
+      { pts: marks.flatMap((h) => [[h.days, h.hi1, `${h.label} 84th pctl ${money(h.hi1)}`], [h.days, h.lo1, `${h.label} 16th pctl ${money(h.lo1)}`]]),
+        color: "var(--iv)", noline: true, dots: true, r: 2.6 },
+    ],
+    labels: [
+      { x: end[0], y: end[5], text: fmtPx(end[5]), color: "var(--iv)", dx: 4 },
+      { x: end[0], y: end[4], text: fmtPx(end[4]), color: "var(--iv)", dx: 4 },
+      { x: end[0], y: end[2], text: fmtPx(end[2]), color: "var(--iv)", dx: 4 },
+      { x: end[0], y: end[1], text: fmtPx(end[1]), color: "var(--iv)", dx: 4 },
+      { x: 0, y: d.spot, text: fmtPx(d.spot), color: "var(--text)", dx: -4, anchor: "end" },
+    ],
+  });
+}
+
+function leanBody(d) {
+  const L = d.outlook.lean, n = Math.max(L.max, 1);
+  const cells = [];
+  for (let i = -n; i <= n; i++) {
+    let c = "";
+    if (i === 0) c = L.score === 0 ? "n" : "";
+    else if (L.score < 0 && i < 0 && i >= L.score) c = "d";
+    else if (L.score > 0 && i > 0 && i <= L.score) c = "u";
+    cells.push(`<i class="${c}"></i>`);
+  }
+  const m = horizon(d, "1M") || d.outlook.horizons[d.outlook.horizons.length - 1];
+  return `
+    <div class="verdict ${LEAN[L.tone][0]}">${LEAN[L.tone][1]} <span class="dim" style="font-weight:400;font-size:11px">${L.score > 0 ? "+" : ""}${L.score} of ±${L.max}</span></div>
+    <div class="gauge">${cells.join("")}</div><div class="gl"><span>BEARISH</span><span>BULLISH</span></div>
+    ${L.factors.map((f) => `<div class="factor"><div class="h"><span>${esc(f.label)} <span class="dim">${esc(f.value)}</span></span>
+      <b class="${f.points > 0 ? "pos" : f.points < 0 ? "neg" : "dim"}">${f.points > 0 ? "+" : ""}${f.points}</b></div>
+      <div class="n">${esc(f.note)}</div></div>`).join("")}
+    <div class="lt">Lean target ${esc(m.label)}: <b class="${LEAN[L.tone][0]}">${money(m.lean_target)}</b> <span class="dim">(${chg(m.lean_target, d.spot)})</span><br>
+      <span class="dim">Options-implied median ${money(m.median)} · odds up ${pct(m.p_up, 0)}</span></div>
+    <div class="n dim" style="margin-top:8px;font-size:10.5px">The lean shifts the middle of the range by up to half a standard deviation, in proportion to how many
+      signals agree. Trend and flow signals are right only a bit more than half the time, so treat this as a read on the tape, not a prediction.
+      The ranges and odds come from option prices; the lean does not.</div>`;
+}
+
+function horizonTable(d) {
+  const rows = d.outlook.horizons.map((h) => `
+    <tr style="cursor:default">
+      <td class="amb">${esc(h.label)}</td><td class="ivc">${pct(h.iv)}</td>
+      <td>±${money(h.em)} <span class="dim">±${pct(h.em_pct)}</span></td>
+      <td>${money(h.lo1)} – ${money(h.hi1)}</td>
+      <td class="dim">${money(h.lo2)} – ${money(h.hi2)}</td>
+      <td>${money(h.median)} <span class="dim">${chg(h.median, d.spot)}</span></td>
+      <td class="${h.p_up >= 0.5 ? "pos" : "neg"}">${pct(h.p_up, 0)}</td>
+      <td>${pct(h.p_up_1sd, 0)}</td><td>${pct(h.p_dn_1sd, 0)}</td>
+      <td class="${LEAN[d.outlook.lean.tone][0]}">${money(h.lean_target)} <span class="dim">${chg(h.lean_target, d.spot)}</span></td>
+    </tr>`).join("");
+  return `<table class="tight"><thead><tr><th>HORIZON</th><th>IV</th><th>EXPECTED MOVE ±1σ</th><th>68% RANGE</th><th>95% RANGE</th>
+    <th>MEDIAN</th><th>ODDS UP</th><th>UP > 1σ</th><th>DOWN > 1σ</th><th>LEAN TARGET</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ------------------------------------------------------------ trade builder */
@@ -536,19 +654,18 @@ $("#snap").addEventListener("click", (ev) => {
 
 /* ------------------------------------------------------------ charts */
 function chart(o) {
-  const W = 440, H = 200, P = { l: 34, r: 8, t: 8, b: 20 };
+  const W = o.W || 440, H = o.H || 200, P = { l: o.pl || 34, r: o.pr || 8, t: 8, b: 20 };
   const X = (x) => P.l + (x - o.x0) / (o.x1 - o.x0 || 1) * (W - P.l - P.r);
   const Y = (y) => P.t + (1 - (y - o.y0) / (o.y1 - o.y0 || 1)) * (H - P.t - P.b);
   const f = (n) => n.toFixed(1);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
   for (let i = 0; i <= 4; i++) {
     const y = o.y0 + (o.y1 - o.y0) * i / 4;
-    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${f(Y(y))}" y2="${f(Y(y))}" stroke="#161c23"/><text x="${P.l - 4}" y="${f(Y(y) + 3)}" text-anchor="end">${(y * 100).toFixed(0)}%</text>`;
+    s += `<line x1="${P.l}" x2="${W - P.r}" y1="${f(Y(y))}" y2="${f(Y(y))}" stroke="#161c23"/><text x="${P.l - 4}" y="${f(Y(y) + 3)}" text-anchor="end">${o.yfmt ? o.yfmt(y) : (y * 100).toFixed(0) + "%"}</text>`;
   }
-  for (let i = 0; i <= 4; i++) {
-    const x = o.x0 + (o.x1 - o.x0) * i / 4;
+  (o.xticks || [0, 1, 2, 3, 4].map((i) => o.x0 + (o.x1 - o.x0) * i / 4)).forEach((x) => {
     s += `<text x="${f(X(x))}" y="${H - 6}" text-anchor="middle">${o.xfmt(x)}</text>`;
-  }
+  });
   (o.bands || []).forEach((b) => {
     const top = b.pts.map((p) => `${f(X(p[0]))},${f(Y(p[2]))}`), bot = b.pts.slice().reverse().map((p) => `${f(X(p[0]))},${f(Y(p[1]))}`);
     s += `<polygon points="${top.concat(bot).join(" ")}" fill="${b.fill}"/>`;
@@ -560,6 +677,7 @@ function chart(o) {
     if (pts.length > 1 && !se.noline) s += `<path d="${pts.map((p, i) => (i ? "L" : "M") + f(X(p[0])) + "," + f(Y(p[1]))).join("")}" fill="none" stroke="${se.color}" stroke-width="${se.w || 1.5}" stroke-dasharray="${se.dash || ""}"/>`;
     if (se.dots) pts.forEach((p) => { s += `<circle cx="${f(X(p[0]))}" cy="${f(Y(p[1]))}" r="${se.r || 2.4}" fill="${p[3] || se.color}"><title>${esc(p[2] || "")}</title></circle>`; });
   });
+  (o.labels || []).forEach((l) => { if (ok(l.y)) s += `<text x="${f(X(l.x) + (l.dx || 0))}" y="${f(Y(l.y) + 3)}" text-anchor="${l.anchor || "start"}" style="fill:${l.color}">${esc(l.text)}</text>`; });
   return s + "</svg>";
 }
 function yRange(vals, lo = 0.9, hi = 1.06) {
@@ -619,7 +737,7 @@ function smileChart(e) {
 /* ------------------------------------------------------------ scanner */
 const COLS = [
   ["sym", "SYM"], ["last", "LAST"], ["iv", "IV30"], ["ivr", "IVR"], ["ivhv", "IV/HV"], ["hv", "HV30"], ["pctl", "IV vs HV2Y"],
-  ["em", "±1σ 30D"], ["rr", "RR25"], ["term", "30−90"], ["earn", "EARN"], ["sig", "SIGNAL"],
+  ["em", "±1σ 30D"], ["rr", "RR25"], ["term", "30−90"], ["earn", "EARN"], ["lean", "LEAN"], ["pup", "ODDS UP 30D"], ["sig", "SIGNAL"],
 ];
 function scanVal(t, k) {
   const d = state.scan[t] && state.scan[t].d;
@@ -637,6 +755,8 @@ function scanVal(t, k) {
     case "term": return ok(d.iv90) ? d.iv30 - d.iv90 : null;
     case "earn": return d.earnings_in_days >= 0 ? d.earnings_in_days : null;
     case "sig": return d.signal.score;
+    case "lean": return leanOf(d) ? leanOf(d).score : null;
+    case "pup": return pUp30(d) ?? null;
   }
   return null;
 }
@@ -816,6 +936,8 @@ function renderScanTable() {
       <td>±${pct(v("em"))}</td><td class="${v("rr") < 0 ? "neg" : "pos"}">${vp(v("rr"))}</td>
       <td class="${v("term") > 0 ? "hot" : ""}">${vp(v("term"))}</td>
       <td>${v("earn") == null ? "—" : (v("earn") <= 35 ? `<span class="hot">${v("earn")}d</span>` : v("earn") + "d")}</td>
+      <td class="${LEAN[(leanOf(d) || {}).tone || "neutral"][0]}">${leanOf(d) ? (leanOf(d).score > 0 ? "+" : "") + leanOf(d).score + " " + LEAN[leanOf(d).tone][1] : "—"}</td>
+      <td>${ok(v("pup")) ? pct(v("pup"), 0) : "—"}</td>
       <td class="${TONE[sig.tone][0]}">${sig.score > 0 ? "+" : ""}${sig.score} ${TONE[sig.tone][1]}</td>${rm}</tr>`;
   }).join("");
   $("#scantable").innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
