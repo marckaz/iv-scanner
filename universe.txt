@@ -1,0 +1,1211 @@
+# Extended hosted universe. Refreshed in rotation (a quarter of it per scheduled run, all of it
+# after the close), on top of watchlist.txt, which refreshes every run. Same format: "## Group",
+# one ticker per line, optional "# Company name" comment (saves a lookup).
+
+## S&P 500
+A      # Agilent Technologies
+AAPL   # Apple Inc.
+ABBV   # AbbVie
+ABNB   # Airbnb
+ABT    # Abbott Laboratories
+ACGL   # Arch Capital Group
+ACN    # Accenture
+ADBE   # Adobe Inc.
+ADI    # Analog Devices
+ADM    # Archer Daniels Midland
+ADP    # Automatic Data Processing
+ADSK   # Autodesk
+AEE    # Ameren
+AEP    # American Electric Power
+AES    # AES Corporation
+AFL    # Aflac
+AIG    # American International Group
+AIZ    # Assurant
+AJG    # Arthur J. Gallagher & Co.
+AKAM   # Akamai Technologies
+ALB    # Albemarle Corporation
+ALGN   # Align Technology
+ALL    # Allstate
+ALLE   # Allegion
+AMAT   # Applied Materials
+AMCR   # Amcor
+AMD    # Advanced Micro Devices
+AME    # Ametek
+AMGN   # Amgen
+AMP    # Ameriprise Financial
+AMT    # American Tower
+AMZN   # Amazon
+ANET   # Arista Networks
+AON    # Aon plc
+AOS    # A. O. Smith
+APA    # APA Corporation
+APD    # Air Products
+APH    # Amphenol
+APO    # Apollo Global Management
+APP    # AppLovin
+APTV   # Aptiv
+ARE    # Alexandria Real Estate Equities
+ARES   # Ares Management
+ATO    # Atmos Energy
+AVGO   # Broadcom
+AVY    # Avery Dennison
+AWK    # American Water Works
+AXON   # Axon Enterprise
+AXP    # American Express
+AZO    # AutoZone
+BA     # Boeing
+BAC    # Bank of America
+BALL   # Ball Corporation
+BAX    # Baxter International
+BBY    # Best Buy
+BDX    # Becton Dickinson
+BE     # Bloom Energy
+BEN    # Franklin Resources
+BF-B   # Brown–Forman
+BG     # Bunge Global
+BIIB   # Biogen
+BKNG   # Booking Holdings
+BKR    # Baker Hughes
+BLK    # BlackRock
+BMY    # Bristol Myers Squibb
+BNY    # BNY Mellon
+BR     # Broadridge Financial Solutions
+BRK-B  # Berkshire Hathaway
+BRO    # Brown & Brown
+BSX    # Boston Scientific
+BX     # Blackstone Inc.
+BXP    # BXP, Inc.
+C      # Citigroup
+CAH    # Cardinal Health
+CARR   # Carrier Global
+CASY   # Casey's
+CAT    # Caterpillar Inc.
+CB     # Chubb Limited
+CBOE   # Cboe Global Markets
+CBRE   # CBRE Group
+CCI    # Crown Castle
+CCL    # Carnival Corporation
+CDNS   # Cadence Design Systems
+CDW    # CDW Corporation
+CEG    # Constellation Energy
+CF     # CF Industries
+CFG    # Citizens Financial Group
+CHD    # Church & Dwight
+CHRW   # C.H. Robinson
+CHTR   # Charter Communications
+CI     # Cigna
+CIEN   # Ciena
+CINF   # Cincinnati Financial
+CL     # Colgate-Palmolive
+CLX    # Clorox
+CMCSA  # Comcast
+CME    # CME Group
+CMG    # Chipotle Mexican Grill
+CMI    # Cummins
+CMS    # CMS Energy
+CNC    # Centene Corporation
+CNP    # CenterPoint Energy
+COF    # Capital One
+COHR   # Coherent Corp.
+COIN   # Coinbase
+COO    # Cooper Companies (The)
+COP    # ConocoPhillips
+COR    # Cencora
+COST   # Costco
+CPAY   # Corpay
+CPRT   # Copart
+CPT    # Camden Property Trust
+CRH    # CRH plc
+CRL    # Charles River Laboratories
+CRM    # Salesforce
+CRWD   # CrowdStrike
+CSCO   # Cisco
+CSGP   # CoStar Group
+CSX    # CSX Corporation
+CTAS   # Cintas
+CTSH   # Cognizant
+CVNA   # Carvana
+CVS    # CVS Health
+CVX    # Chevron Corporation
+D      # Dominion Energy
+DAL    # Delta Air Lines
+DASH   # DoorDash
+DD     # DuPont
+DDOG   # Datadog
+DE     # Deere & Company
+DECK   # Deckers Brands
+DELL   # Dell Technologies
+DG     # Dollar General
+DGX    # Quest Diagnostics
+DHI    # D. R. Horton
+DHR    # Danaher Corporation
+DIS    # Walt Disney Company (The)
+DLR    # Digital Realty
+DLTR   # Dollar Tree
+DOC    # Healthpeak Properties
+DOV    # Dover Corporation
+DOW    # Dow Inc.
+DPZ    # Domino's
+DRI    # Darden Restaurants
+DTE    # DTE Energy
+DUK    # Duke Energy
+DVA    # DaVita
+DVN    # Devon Energy
+DXCM   # Dexcom
+EBAY   # eBay Inc.
+ECHO   # EchoStar
+ECL    # Ecolab
+ED     # Consolidated Edison
+EFX    # Equifax
+EG     # Everest Group
+EIX    # Edison International
+EL     # Estée Lauder Companies (The)
+ELV    # Elevance Health
+EME    # Emcor
+EMR    # Emerson Electric
+EOG    # EOG Resources
+EQIX   # Equinix
+EQT    # EQT Corporation
+ERIE   # Erie Indemnity
+ES     # Eversource Energy
+ESS    # Essex Property Trust
+ETN    # Eaton Corporation
+ETR    # Entergy
+EVRG   # Evergy
+EW     # Edwards Lifesciences
+EXC    # Exelon
+EXE    # Expand Energy
+EXPD   # Expeditors International
+EXPE   # Expedia Group
+EXR    # Extra Space Storage
+F      # Ford Motor Company
+FANG   # Diamondback Energy
+FAST   # Fastenal
+FCX    # Freeport-McMoRan
+FDS    # FactSet
+FDX    # FedEx
+FDXF   # FedEx Freight
+FE     # FirstEnergy
+FERG   # Ferguson Enterprises
+FFIV   # F5, Inc.
+FICO   # Fair Isaac
+FIS    # Fidelity National Information Services
+FISV   # Fiserv
+FITB   # Fifth Third Bancorp
+FIX    # Comfort Systems USA
+FLEX   # Flex Ltd.
+FOX    # Fox Corporation (Class B)
+FOXA   # Fox Corporation (Class A)
+FRT    # Federal Realty Investment Trust
+FSLR   # First Solar
+FTNT   # Fortinet
+FTV    # Fortive
+GD     # General Dynamics
+GDDY   # GoDaddy
+GE     # GE Aerospace
+GEHC   # GE HealthCare
+GEN    # Gen Digital
+GEV    # GE Vernova
+GILD   # Gilead Sciences
+GIS    # General Mills
+GL     # Globe Life
+GLW    # Corning Inc.
+GM     # General Motors
+GNRC   # Generac
+GOOG   # Alphabet Inc. (Class C)
+GOOGL  # Alphabet Inc. (Class A)
+GPC    # Genuine Parts Company
+GPN    # Global Payments
+GRMN   # Garmin
+GS     # Goldman Sachs
+GWW    # W. W. Grainger
+HAL    # Halliburton
+HAS    # Hasbro
+HBAN   # Huntington Bancshares
+HCA    # HCA Healthcare
+HD     # Home Depot (The)
+HIG    # Hartford (The)
+HII    # Huntington Ingalls Industries
+HLT    # Hilton Worldwide
+HON    # Honeywell Technologies
+HONA   # Honeywell Aerospace
+HOOD   # Robinhood Markets
+HPE    # Hewlett Packard Enterprise
+HPQ    # HP Inc.
+HRL    # Hormel Foods
+HSIC   # Henry Schein
+HST    # Host Hotels & Resorts
+HSY    # Hershey Company (The)
+HUBB   # Hubbell Incorporated
+HUM    # Humana
+HWM    # Howmet Aerospace
+IBKR   # Interactive Brokers
+IBM    # IBM
+ICE    # Intercontinental Exchange
+IDXX   # Idexx Laboratories
+IEX    # IDEX Corporation
+IFF    # International Flavors & Fragrances
+ILMN   # Illumina, Inc.
+INCY   # Incyte
+INTC   # Intel
+INTU   # Intuit
+INVH   # Invitation Homes
+IP     # International Paper
+IQV    # IQVIA
+IR     # Ingersoll Rand
+IRM    # Iron Mountain
+ISRG   # Intuitive Surgical
+IT     # Gartner
+ITW    # Illinois Tool Works
+IVZ    # Invesco
+J      # Jacobs Solutions
+JBHT   # J.B. Hunt
+JBL    # Jabil
+JCI    # Johnson Controls
+JKHY   # Jack Henry & Associates
+JNJ    # Johnson & Johnson
+JPM    # JPMorgan Chase
+KDP    # Keurig Dr Pepper
+KEY    # KeyCorp
+KEYS   # Keysight Technologies
+KHC    # Kraft Heinz
+KIM    # Kimco Realty
+KKR    # KKR & Co.
+KLAC   # KLA Corporation
+KMB    # Kimberly-Clark
+KMI    # Kinder Morgan
+KO     # Coca-Cola Company (The)
+KR     # Kroger
+L      # Loews Corporation
+LDOS   # Leidos
+LEN    # Lennar
+LH     # Labcorp
+LHX    # L3Harris
+LII    # Lennox International
+LIN    # Linde plc
+LITE   # Lumentum
+LLY    # Lilly (Eli)
+LMT    # Lockheed Martin
+LNT    # Alliant Energy
+LOW    # Lowe's
+LRCX   # Lam Research
+LULU   # Lululemon Athletica
+LUV    # Southwest Airlines
+LVS    # Las Vegas Sands
+LYB    # LyondellBasell
+LYV    # Live Nation Entertainment
+MA     # Mastercard
+MAA    # Mid-America Apartment Communities
+MAR    # Marriott International
+MAS    # Masco
+MCD    # McDonald's
+MCHP   # Microchip Technology
+MCK    # McKesson
+MCO    # Moody's Corporation
+MDLZ   # Mondelez International
+MDT    # Medtronic
+MET    # MetLife
+META   # Meta Platforms
+MGM    # MGM Resorts
+MKC    # McCormick & Company
+MLM    # Martin Marietta Materials
+MMM    # 3M
+MNST   # Monster Beverage
+MO     # Altria
+MOS    # Mosaic Company (The)
+MPC    # Marathon Petroleum
+MPWR   # Monolithic Power Systems
+MRK    # Merck & Co.
+MRNA   # Moderna
+MRSH   # Marsh McLennan
+MRVL   # Marvell Technology
+MS     # Morgan Stanley
+MSCI   # MSCI
+MSFT   # Microsoft
+MSI    # Motorola Solutions
+MTB    # M&T Bank
+MTD    # Mettler Toledo
+MU     # Micron Technology
+NCLH   # Norwegian Cruise Line Holdings
+NDAQ   # Nasdaq, Inc.
+NDSN   # Nordson Corporation
+NEE    # NextEra Energy
+NEM    # Newmont
+NFLX   # Netflix
+NI     # NiSource
+NKE    # Nike, Inc.
+NOC    # Northrop Grumman
+NOW    # ServiceNow
+NRG    # NRG Energy
+NSC    # Norfolk Southern
+NTAP   # NetApp
+NTRS   # Northern Trust
+NUE    # Nucor
+NVDA   # Nvidia
+NVR    # NVR, Inc.
+NWS    # News Corp (Class B)
+NWSA   # News Corp (Class A)
+NXPI   # NXP Semiconductors
+O      # Realty Income
+ODFL   # Old Dominion
+OKE    # Oneok
+OKTA   # Okta, Inc.
+OMC    # Omnicom Group
+ON     # ON Semiconductor
+ORCL   # Oracle Corporation
+ORLY   # O'Reilly Automotive
+OTIS   # Otis Worldwide
+OXY    # Occidental Petroleum
+P      # Everpure
+PANW   # Palo Alto Networks
+PAYX   # Paychex
+PCAR   # Paccar
+PCG    # PG&E Corporation
+PEG    # Public Service Enterprise Group
+PEP    # PepsiCo
+PFE    # Pfizer
+PFG    # Principal Financial Group
+PG     # Procter & Gamble
+PGR    # Progressive Corporation
+PH     # Parker Hannifin
+PHM    # PulteGroup
+PKG    # Packaging Corporation of America
+PLD    # Prologis
+PLTR   # Palantir Technologies
+PM     # Philip Morris International
+PNC    # PNC Financial Services
+PNR    # Pentair
+PNW    # Pinnacle West Capital
+PODD   # Insulet Corporation
+PPG    # PPG Industries
+PPL    # PPL Corporation
+PRU    # Prudential Financial
+PSA    # Public Storage
+PSX    # Phillips 66
+PTC    # PTC Inc.
+PWR    # Quanta Services
+PYPL   # PayPal
+Q      # Qnity Electronics
+QCOM   # Qualcomm
+RCL    # Royal Caribbean Group
+RDDT   # Reddit
+REG    # Regency Centers
+REGN   # Regeneron Pharmaceuticals
+RF     # Regions Financial Corporation
+RJF    # Raymond James Financial
+RL     # Ralph Lauren Corporation
+RMD    # ResMed
+ROK    # Rockwell Automation
+ROL    # Rollins, Inc.
+ROP    # Roper Technologies
+ROST   # Ross Stores
+RSG    # Republic Services
+RTX    # RTX Corporation
+RVTY   # Revvity
+SBAC   # SBA Communications
+SBUX   # Starbucks
+SCHW   # Charles Schwab Corporation
+SHW    # Sherwin-Williams
+SJM    # J.M. Smucker Company (The)
+SKYD   # Skydance
+SLB    # Schlumberger
+SMCI   # Supermicro
+SNA    # Snap-on
+SNDK   # Sandisk
+SNPS   # Synopsys
+SO     # Southern Company
+SOLV   # Solventum
+SPG    # Simon Property Group
+SPGI   # S&P Global
+SRE    # Sempra
+STE    # Steris
+STLD   # Steel Dynamics
+STT    # State Street Corporation
+STX    # Seagate Technology
+STZ    # Constellation Brands
+SW     # Smurfit Westrock
+SWK    # Stanley Black & Decker
+SWKS   # Skyworks Solutions
+SYF    # Synchrony Financial
+SYK    # Stryker Corporation
+SYY    # Sysco
+T      # AT&T
+TDG    # TransDigm Group
+TDY    # Teledyne Technologies
+TECH   # Bio-Techne
+TEL    # TE Connectivity
+TER    # Teradyne
+TFC    # Truist Financial
+TGT    # Target Corporation
+TJX    # TJX Companies
+TKO    # TKO Group Holdings
+TMO    # Thermo Fisher Scientific
+TMUS   # T-Mobile US
+TPL    # Texas Pacific Land Corporation
+TPR    # Tapestry, Inc.
+TRGP   # Targa Resources
+TRMB   # Trimble Inc.
+TROW   # T. Rowe Price
+TRV    # Travelers Companies (The)
+TSCO   # Tractor Supply
+TSLA   # Tesla, Inc.
+TSN    # Tyson Foods
+TT     # Trane Technologies
+TTWO   # Take-Two Interactive
+TWLO   # Twilio
+TXN    # Texas Instruments
+TXT    # Textron
+TYL    # Tyler Technologies
+UAL    # United Airlines Holdings
+UBER   # Uber
+UDR    # UDR, Inc.
+UHS    # Universal Health Services
+ULTA   # Ulta Beauty
+UNH    # UnitedHealth Group
+UNP    # Union Pacific Corporation
+UPS    # United Parcel Service
+URI    # United Rentals
+USB    # U.S. Bancorp
+V      # Visa Inc.
+VEEV   # Veeva Systems
+VICI   # Vici Properties
+VLO    # Valero Energy
+VLTO   # Veralto
+VMC    # Vulcan Materials Company
+VMRK   # Vivmark Residential
+VRSK   # Verisk Analytics
+VRSN   # Verisign
+VRT    # Vertiv
+VRTX   # Vertex Pharmaceuticals
+VST    # Vistra Corp.
+VTR    # Ventas
+VTRS   # Viatris
+VYLR   # Vylor
+VZ     # Verizon
+WAB    # Wabtec
+WAT    # Waters Corporation
+WDAY   # Workday, Inc.
+WDC    # Western Digital
+WEC    # WEC Energy Group
+WELL   # Welltower
+WFC    # Wells Fargo
+WM     # Waste Management
+WMB    # Williams Companies
+WMT    # Walmart
+WRB    # W. R. Berkley Corporation
+WSM    # Williams-Sonoma, Inc.
+WST    # West Pharmaceutical Services
+WTW    # Willis Towers Watson
+WY     # Weyerhaeuser
+WYNN   # Wynn Resorts
+XEL    # Xcel Energy
+XOM    # ExxonMobil
+XYL    # Xylem Inc.
+XYZ    # Block, Inc.
+YUM    # Yum! Brands
+ZBH    # Zimmer Biomet
+ZBRA   # Zebra Technologies
+ZTS    # Zoetis
+
+## MidCap 400
+AA     # Alcoa
+AAL    # American Airlines Group
+AAON   # AAON
+ACI    # Albertsons
+ACM    # AECOM
+ADC    # Agree Realty
+AEIS   # Advanced Energy
+AFG    # American Financial Group
+AGCO   # AGCO
+AGNC   # AGNC Investment
+AHR    # American Healthcare REIT
+AIT    # Applied Industrial Technologies
+ALGM   # Allegro MicroSystems
+ALK    # Alaska Air Group
+ALLY   # Ally Financial
+ALSN   # Allison Transmission
+ALV    # Autoliv
+AM     # Antero Midstream
+AMG    # Affiliated Managers Group
+AMH    # American Homes 4 Rent
+AMKR   # Amkor Technology
+AN     # AutoNation
+ANF    # Abercrombie & Fitch
+APG    # APi Group
+APPF   # AppFolio
+AR     # Antero Resources
+ARMK   # Aramark
+ARW    # Arrow Electronics
+ARWR   # Arrowhead Pharmaceuticals
+ASB    # Associated Bank
+ASH    # Ashland Global
+ATI    # ATI Inc.
+ATR    # AptarGroup
+AVAV   # AeroVironment
+AVNT   # Avient
+AVT    # Avnet
+AVTR   # Avantor
+AXTA   # Axalta
+AYI    # Acuity Brands
+BAH    # Booz Allen Hamilton
+BBWI   # Bath & Body Works, Inc.
+BC     # Brunswick
+BCO    # Brink's
+BDC    # Belden Inc.
+BHF    # Brighthouse Financial
+BILL   # Bill Holdings
+BIO    # Bio-Rad Laboratories
+BJ     # BJ's Wholesale Club
+BMRN   # BioMarin Pharmaceutical
+BRKR   # Bruker
+BROS   # Dutch Bros Inc.
+BRX    # Brixmor Property Group
+BSY    # Bentley Systems
+BTSG   # BrightSpring Health Services
+BURL   # Burlington Stores
+BWA    # BorgWarner
+BWXT   # BWX Technologies
+BYD    # Boyd Gaming
+CACI   # CACI International
+CAR    # Avis Budget Group
+CART   # Maplebear Inc.
+CAVA   # Cava Group
+CBSH   # Commerce Bancshares
+CBT    # Cabot Corp
+CCK    # Crown Holdings
+CDE    # Coeur Mining
+CDP    # COPT Defense Properties
+CELH   # Celsius Holdings
+CFR    # Frost Bank
+CG     # Carlyle Group (The)
+CGNX   # Cognex
+CHDN   # Churchill Downs Inc.
+CHE    # Chemed Corp.
+CHH    # Choice Hotels
+CHRD   # Chord Energy
+CHWY   # Chewy
+CHYM   # Chime Financial
+CLF    # Cleveland-Cliffs
+CLH    # Clean Harbors
+CMC    # Commercial Metals
+CNH    # CNH Industrial
+CNM    # Core & Main
+CNO    # CNO Financial Group
+CNX    # CNX Resources
+COKE   # Coca-Cola Consolidated
+COLB   # Columbia Banking System
+COLM   # Columbia Sportswear
+CORT   # Corcept Therapeutics
+CR     # Crane
+CRBG   # Corebridge Financial
+CROX   # Crocs
+CRS    # Carpenter Technology
+CRUS   # Cirrus Logic
+CSL    # Carlisle Companies
+CTRE   # CareTrust REIT
+CTVA   # Corteva
+CUBE   # CubeSmart
+CUZ    # Cousins Properties
+CVLT   # CommVault Systems
+CW     # Curtiss-Wright
+CXT    # Crane NXT
+CYTK   # Cytokinetics
+DAR    # Darling Ingredients
+DBX    # Dropbox
+DCI    # Donaldson Company
+DINO   # HF Sinclair
+DKS    # Dick's Sporting Goods
+DLB    # Dolby
+DOCN   # DigitalOcean
+DOCS   # Doximity
+DOCU   # Docusign
+DT     # Dynatrace
+DTM    # DT Midstream
+DUOL   # Duolingo
+DY     # Dycom Industries
+EAT    # Brinker International
+EEFT   # Euronet Worldwide
+EGP    # EastGroup Properties
+EHC    # Encompass Health
+ELAN   # Elanco
+ELF    # e.l.f. Beauty
+ELS    # Equity Lifestyle Properties
+ENS    # EnerSys
+ENSG   # Ensign Group
+ENTG   # Entegris
+EPR    # EPR Properties
+EQH    # Equitable Holdings
+ESAB   # ESAB
+ESNT   # Essent Group Ltd.
+EVR    # Evercore
+EWBC   # East West Bancorp
+EXEL   # Exelixis
+EXLS   # EXL Service
+EXP    # Eagle Materials
+EXPO   # Exponent, Inc.
+FAF    # First American Financial Corporation
+FBIN   # Fortune Brands Innovations
+FCFS   # FirstCash
+FCN    # FTI Consulting
+FFIN   # First Financial Bankshares
+FHI    # Federated Hermes
+FHN    # First Horizon
+FIVE   # Five Below
+FLG    # Flagstar Bank
+FLR    # Fluor
+FLS    # Flowserve
+FN     # Fabrinet
+FNB    # FNB Corporation
+FND    # Floor & Decor
+FNF    # Fidelity National Financial
+FORM   # FormFactor
+FOUR   # Shift4
+FR     # First Industrial Realty Trust
+FTI    # TechnipFMC
+G      # Genpact
+GAP    # Gap Inc.
+GATX   # GATX
+GBCI   # Glacier Bancorp
+GEF    # Greif, Inc.
+GGG    # Graco Inc.
+GHC    # Graham Holdings
+GKOS   # Glaukos
+GLPI   # Gaming and Leisure Properties
+GME    # GameStop
+GMED   # Globus Medical
+GNTX   # Gentex
+GPK    # Graphic Packaging
+GWRE   # Guidewire Software
+GXO    # GXO Logistics
+H      # Hyatt
+HAE    # Haemonetics
+HALO   # Halozyme
+HGV    # Hilton Grand Vacations
+HIMS   # Hims & Hers Health
+HL     # Hecla Mining
+HLI    # Houlihan Lokey
+HLNE   # Hamilton Lane
+HOG    # Harley-Davidson
+HOMB   # Home BancShares
+HQY    # HealthEquity
+HR     # Healthcare Realty Trust
+HRB    # H&R Block
+HUBS   # HubSpot
+HWC    # Hancock Whitney
+HXL    # Hexcel
+HZN    # Bright Horizon Energy Corporation
+IBOC   # Intl Bancshares Corp
+IDA    # Idacorp
+IDCC   # InterDigital
+IESC   # IES Holdings
+INGR   # Ingredion
+IPGP   # IPG Photonics
+IRT    # Independence Realty Trust
+ITT    # ITT Inc.
+JAZZ   # Jazz Pharmaceuticals
+JEF    # Jefferies
+JHX    # James Hardie Industries
+JLL    # Jones Lang LaSalle
+KBH    # KB Home
+KBR    # KBR, Inc.
+KD     # Kyndryl
+KEX    # Kirby Corporation
+KNF    # Knife River Corporation
+KNSL   # Kinsale Capital Group
+KNX    # Knight-Swift
+KRC    # Kilroy Realty Corp
+KRG    # Kite Realty Group Trust
+KRYS   # Krystal Biotech
+KTOS   # Kratos Defense & Security Solutions
+LAD    # Lithia Motors
+LAMR   # Lamar Advertising Company
+LEA    # Lear
+LECO   # Lincoln Electric
+LFUS   # Littelfuse
+LIVN   # LivaNova
+LNTH   # Lantheus Holdings
+LOPE   # Grand Canyon Education
+LPX    # Louisiana-Pacific
+LSCC   # Lattice Semiconductor
+LSTR   # Landstar System
+M      # Macy's
+MANH   # Manhattan Associates
+MAT    # Mattel
+MEDP   # Medpace
+MIDD   # Middleby
+MKSI   # MKS Instruments
+MLI    # Mueller Industries
+MMS    # Maximus Inc.
+MOG-A  # Moog Inc.
+MOH    # Molina Healthcare
+MORN   # Morningstar, Inc.
+MP     # MP Materials
+MSA    # MSA Safety
+MSM    # MSC Industrial Direct
+MTDR   # Matador Resources
+MTG    # MGIC Investment Corporation
+MTN    # Vail Resorts
+MTSI   # MACOM Technology Solutions
+MTZ    # MasTec
+MUR    # Murphy Oil
+MUSA   # Murphy USA
+MZTI   # The Marzetti Company
+NBIX   # Neurocrine Biosciences
+NEU    # NewMarket Corporation
+NFG    # National Fuel Gas
+NJR    # New Jersey Resources
+NLY    # Annaly Capital Management
+NNN    # NNN Reit
+NOV    # NOV Inc.
+NOVT   # Novanta
+NTNX   # Nutanix
+NVST   # Envista Holdings
+NVT    # nVent Electric plc
+NXST   # Nexstar Media Group
+NXT    # Nextpower
+NYT    # New York Times Company
+OC     # Owens Corning
+OGE    # OGE Energy
+OGS    # One Gas
+OHI    # Omega Healthcare Investors
+OLED   # Universal Display
+OLLI   # Ollie's Bargain Outlet
+ONB    # Old National Bank
+ONTO   # Onto Innovation
+OPCH   # Option Care Health
+ORA    # Ormat Technologies
+ORI    # Old Republic International
+OSK    # Oshkosh
+OVV    # Ovintiv
+OZK    # Bank OZK
+PAG    # Penske Automotive Group
+PATH   # UiPath
+PB     # Prosperity Bancshares
+PBF    # PBF Energy
+PCTY   # Paylocity
+PEGA   # Pegasystems
+PEN    # Penumbra, Inc.
+PFGC   # Performance Food Group
+PII    # Polaris
+PINS   # Pinterest
+PK     # Park Hotels & Resorts
+PLNT   # Planet Fitness
+PNFP   # Pinnacle Financial Partners
+POR    # Portland General Electric
+POST   # Post Holdings
+PPC    # Pilgrim's Pride
+PR     # Permian Resources
+PRI    # Primerica
+PSN    # Parsons Corporation
+PVH    # PVH Corp.
+QLYS   # Qualys
+R      # Ryder
+RBA    # RB Global
+RBC    # RBC Bearings
+REXR   # Rexford Industrial Realty
+RGA    # Reinsurance Group of America
+RGEN   # Repligen
+RGLD   # Royal Gold
+RH     # RH
+RLI    # RLI Corp.
+RMBS   # Rambus
+RNR    # RenaissanceRe
+ROIV   # Roivant Sciences
+RPM    # RPM International
+RRC    # Range Resources
+RRX    # Regal Rexnord
+RS     # Reliance, Inc.
+RYAN   # Ryan Specialty
+RYN    # Rayonier
+SAIA   # Saia
+SAIC   # Science Applications Intl Corp
+SANM   # Sanmina Corporation
+SARO   # StandardAero
+SBRA   # Sabra Health Care REIT
+SCI    # Service Corp Intl
+SEIC   # SEI Investments Company
+SF     # Stifel
+SFM    # Sprouts Farmers Market
+SGI    # Somnigroup International
+SHC    # Sotera Health
+SIGI   # Selective Insurance Group
+SIRI   # SiriusXM
+SITM   # SiTime
+SLAB   # Silicon Labs
+SLGN   # Silgan Holdings
+SLM    # SLM Corp
+SMG    # Scotts Miracle-Gro Company
+SMTC   # Semtech
+SN     # SharkNinja
+SNX    # TD Synnex
+SOLS   # Solstice Advanced Materials
+SON    # Sonoco
+SPXC   # SPX Technologies
+SR     # Spire
+SSB    # South State Bank
+SSD    # Simpson Manufacturing
+ST     # Sensata Technologies
+STAG   # STAG Industrial
+STRL   # Sterling Infrastructure
+STWD   # Starwood Property Trust
+SUI    # Sun Communities
+SWX    # Southwest Gas Corp
+SYNA   # Synaptics
+TCBI   # Texas Capital Bancshares
+TEX    # Terex
+THC    # Tenet Health
+THG    # Hanover Insurance
+THO    # Thor Industries
+TKR    # Timken
+TLN    # Talen Energy
+TNL    # Travel + Leisure Co.
+TOL    # Toll Brothers
+TOST   # Toast, Inc.
+TREX   # Trex
+TRU    # TransUnion
+TTC    # Toro
+TTEK   # Tetra Tech
+TTMI   # TTM Technologies
+TXNM   # TXNM Energy
+TXRH   # Texas Roadhouse
+UBSI   # United Bankshares
+UFPI   # UFP Industries
+UGI    # UGI Corp
+ULS    # UL Solutions
+UMBF   # UMB Financial Corp.
+UNM    # Unum
+USFD   # US Foods
+UTHR   # United Therapeutics
+VAL    # Valaris
+VC     # Visteon
+VFC    # VF Corporation
+VIAV   # Viavi Solutions
+VICR   # Vicor Corporation
+VLY    # Valley Bank
+VMI    # Valmont Industries
+VNO    # Vornado Realty Trust
+VNOM   # Viper Energy
+VNT    # Vontier
+VOYA   # Voya Financial
+VVV    # Valvoline
+WAL    # Western Alliance Bancorporation
+WCC    # WESCO International
+WEX    # WEX Inc.
+WFRD   # Weatherford International
+WH     # Wyndham Hotels & Resorts
+WHR    # Whirlpool Corporation
+WING   # Wingstop
+WLK    # Westlake Corporation
+WMG    # Warner Music Group
+WMS    # Advanced Drainage Systems
+WPC    # W. P. Carey
+WSO    # Watsco
+WTFC   # Wintrust Financial
+WTRG   # Essential Utilities
+WTS    # Watts Water Technologies
+WWD    # Woodward, Inc.
+XPO    # XPO, Inc.
+XRAY   # Dentsply Sirona
+YETI   # Yeti Holdings
+ZION   # Zions Bancorporation
+
+## More stocks
+ASML
+ARM
+PDD
+MELI
+TEAM
+BABA
+JD
+BIDU
+NIO
+XPEV
+LI
+TSM
+NVO
+SHOP
+SE
+SPOT
+NU
+TME
+BP
+SHEL
+RIO
+BHP
+VALE
+PBR
+ITUB
+TM
+SONY
+SAP
+AZN
+NVS
+HSBC
+UBS
+BCS
+DEO
+GSK
+BTI
+UL
+TTE
+EQNR
+SNY
+BUD
+CCEP
+GFS
+MDB
+ZS
+OKTA
+TWLO
+DOCU
+ZM
+ETSY
+W
+CHWY
+RBLX
+SNAP
+PINS
+U
+PATH
+AI
+SOUN
+BBAI
+IONQ
+RGTI
+QBTS
+OKLO
+SMR
+NNE
+ACHR
+JOBY
+RKLB
+ASTS
+LUNR
+HIMS
+CELH
+NET
+SNOW
+MSTR
+MARA
+RIOT
+CLSK
+HUT
+CIFR
+IREN
+WULF
+BTDR
+SOFI
+AFRM
+UPST
+RIVN
+LCID
+GME
+AMC
+CVNA
+OPEN
+PLUG
+FCEL
+QS
+BYND
+PTON
+TLRY
+CGC
+SNDL
+NVAX
+BNTX
+CRSP
+BEAM
+NTLA
+TDOC
+SIRI
+NOK
+ERIC
+BB
+WOLF
+ALAB
+CRWV
+NBIS
+CRCL
+TEM
+RDDT
+DUOL
+TOST
+ONON
+BIRK
+CAVA
+DKNG
+LYFT
+DASH
+ABNB
+HOOD
+COIN
+APP
+PLTR
+SMCI
+MRVL
+CHPT
+RUN
+ENPH
+FSLR
+SEDG
+BILL
+GTLB
+ESTC
+S
+CFLT
+IOT
+HUBS
+VEEV
+DT
+FROG
+MNDY
+WIX
+GLBE
+CPNG
+GRAB
+XP
+STNE
+PAGS
+BEKE
+TAL
+EDU
+FUTU
+TIGR
+VIPS
+YUMC
+ZTO
+HTHT
+BILI
+IQ
+WB
+DQ
+JKS
+LAC
+ALB
+MP
+UUUU
+LEU
+CCJ
+NXE
+DNN
+UEC
+VST
+CEG
+TLN
+GEV
+BE
+EOSE
+QUBT
+ARQQ
+RXRX
+SDGR
+TWST
+PACB
+ILMN
+EXAS
+NTRA
+GH
+VKTX
+MDGL
+SRPT
+ALNY
+ARWR
+IONS
+INSM
+AXSM
+ITCI
+KRYS
+ROIV
+CYTK
+APLS
+BBIO
+ACAD
+
+## More ETFs
+VOO
+IVV
+VTI
+EEM
+EFA
+FXI
+KWEB
+EWZ
+EWJ
+INDA
+GDX
+GDXJ
+SLV
+USO
+UNG
+IEF
+SHY
+HYG
+LQD
+JNK
+IBIT
+ETHA
+BITO
+XOP
+OIH
+XHB
+ITB
+XRT
+IYR
+VNQ
+SOXL
+SOXS
+SQQQ
+UVXY
+VXX
+SVXY
+TNA
+LABU
+SPXL
+SPXU
+UPRO
+TSLL
+NVDL
+ARKG
+JETS
+TAN
+ICLN
+URA
+COPX
+SIL
+XME
+KBE
+IAU
+DBC
+FXE
+FXY
+EWW
+EWG
+EWY
+EWT
+MCHI
+ASHR
+IWO
+IWN
+MDY
+IJR
+SCHD
+VUG
+VTV
+QQQM
+SPLG
+TLH
+TBT
+TMF
+TZA
+FAS
+FAZ
+YINN
+BOIL
+KOLD
+UCO
+SCO
+GLD
+SPY
+QQQ
+IWM
+DIA

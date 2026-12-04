@@ -16,7 +16,14 @@ Yahoo rate-limits bursts per IP, so the build is gentle with it:
   * a ticker that still fails keeps its last good snapshot (marked stale), which is
     kept between runs in data/last/ (cached by the workflow)
 
-  python build_static.py            # whole watchlist -> ./site
+Two lists:
+  watchlist.txt   core tickers, refreshed on every run
+  universe.txt    ~1,000 more (S&P 500, MidCap 400, popular options names, ETFs), refreshed
+                  in rotation: a quarter per run, plus anything with no snapshot or one older
+                  than MAX_AGE. Tickers not refreshed this run publish their last snapshot.
+
+  python build_static.py            # core + this run's slice of the universe -> ./site
+  python build_static.py --all      # everything (the after-close run)
   python build_static.py SPY NVDA   # just these tickers
 """
 from __future__ import annotations
@@ -43,25 +50,44 @@ NAMES = STATE / "names.json"     # company names never change; don't re-fetch th
 WORKERS = 3
 PACE = 0.8                       # seconds each worker rests between tickers
 MAX_ATTEMPTS = 4
+SHARDS = 4                       # the universe refreshes over this many 30-minute runs
+MAX_AGE = 3 * 3600               # always refresh a universe snapshot older than this
 
 _lock = threading.Lock()
 _pause_until = 0.0
 
 
-def load_watchlist() -> tuple[list[str], dict[str, list[str]]]:
+def load_list(path: Path, names: dict) -> tuple[list[str], dict[str, list[str]]]:
+    """Parse a ticker list: "## Group" headings, one ticker per line, optional "# Company" comment."""
     tickers, groups, current = [], {}, "Other"
-    for line in (ROOT / "watchlist.txt").read_text(encoding="utf-8").splitlines():
+    if not path.exists():
+        return tickers, groups
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line.startswith("##"):
             current = line.lstrip("#").strip()
             continue
-        sym = line.split("#")[0].strip().upper()
+        sym, _, comment = line.partition("#")
+        sym = sym.strip().upper()
         if not sym:
             continue
+        if comment.strip() and sym not in names:
+            names[sym] = comment.strip()
         if sym not in tickers:
             tickers.append(sym)
         groups.setdefault(current, []).append(sym)
     return tickers, groups
+
+
+def _slim(o):
+    """Round floats to 6 significant digits: a third smaller JSON, no visible difference."""
+    if isinstance(o, float):
+        return float(f"{o:.6g}")
+    if isinstance(o, dict):
+        return {k: _slim(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_slim(v) for v in o]
+    return o
 
 
 def _read_json(path: Path, default):
@@ -131,24 +157,45 @@ def summary(d: dict, stale: bool = False) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if argv:
-        tickers, groups = [t.upper() for t in argv], {}
-    else:
-        tickers, groups = load_watchlist()
-    data_dir = OUT / "data"
-    if data_dir.exists():
-        shutil.rmtree(data_dir)  # drop tickers that left the watchlist
-    data_dir.mkdir(parents=True)
+    full = "--all" in argv
+    argv = [a for a in argv if not a.startswith("--")]
     LAST.mkdir(parents=True, exist_ok=True)
     names = _read_json(NAMES, {})
+    if argv:
+        core, groups, ext = [t.upper() for t in argv], {}, []
+    else:
+        core, groups = load_list(ROOT / "watchlist.txt", names)
+        uni, ugroups = load_list(ROOT / "universe.txt", names)
+        ext = [t for t in uni if t not in core]
+        for g, ts in ugroups.items():
+            groups.setdefault(g, []).extend(ts)
+    tickers = core + ext
+
+    # which universe tickers to refresh this run
+    slot = int(time.time() // 1800) % SHARDS
+    now = time.time()
+    refresh_ext, carry = [], []
+    for i, t in enumerate(ext):
+        prev = _read_json(LAST / f"{t}.json", None)
+        old = not prev or now - prev.get("built_ts", 0) > MAX_AGE
+        (refresh_ext if full or old or i % SHARDS == slot else carry).append(t)
+    todo = core + refresh_ext
+    print(f"refreshing {len(todo)} ({len(core)} core + {len(refresh_ext)} universe, slot {slot}), "
+          f"carrying {len(carry)}", flush=True)
+
+    data_dir = OUT / "data"
+    if data_dir.exists():
+        shutil.rmtree(data_dir)  # drop tickers that left the lists
+    data_dir.mkdir(parents=True)
 
     started = time.time()
     fresh, stale, rows, errors = [], [], [], {}
     with cf.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for t, d, err in pool.map(lambda s: run(s, names), tickers):
+        for t, d, err in pool.map(lambda s: run(s, names), todo):
             if d:
-                d = _clean(d)
-                blob = json.dumps(d)
+                d = _slim(_clean(d))
+                d["built_ts"] = int(time.time())
+                blob = json.dumps(d, separators=(",", ":"))
                 (data_dir / f"{t}.json").write_text(blob, encoding="utf-8")
                 (LAST / f"{t}.json").write_text(blob, encoding="utf-8")
                 if d.get("name"):
@@ -170,6 +217,15 @@ def main(argv: list[str]) -> int:
                     continue
             print(f"FAIL  {t:6} {err}", flush=True)
 
+    carried = []
+    for t in carry:  # refreshed on an earlier run of the rotation; publish as-is
+        prev = LAST / f"{t}.json"
+        d = _read_json(prev, None)
+        if d:
+            shutil.copy(prev, data_dir / f"{t}.json")
+            rows.append(summary(d))
+            carried.append(t)
+
     NAMES.write_text(json.dumps(names, indent=0), encoding="utf-8")
     try:
         market = iv_engine.market_regime()
@@ -177,9 +233,9 @@ def main(argv: list[str]) -> int:
     except Exception as e:
         print(f"FAIL market {e}")
 
-    published = set(fresh) | set(stale)
+    published = set(fresh) | set(stale) | set(carried)
     generated = dt.datetime.now(iv_engine.NY).strftime("%Y-%m-%d %H:%M %Z")
-    (data_dir / "scan.json").write_text(json.dumps({"generated": generated, "rows": rows}), encoding="utf-8")
+    (data_dir / "scan.json").write_text(json.dumps({"generated": generated, "rows": _slim(rows)}, separators=(",", ":")), encoding="utf-8")
     manifest = {
         "generated": generated,
         "tickers": [t for t in tickers if t in published],
@@ -191,7 +247,7 @@ def main(argv: list[str]) -> int:
     shutil.copy(ROOT / "index.html", OUT / "index.html")
     if (ROOT / "docs").exists():
         shutil.copytree(ROOT / "docs", OUT / "docs", dirs_exist_ok=True)
-    print(f"\n{len(fresh)} fresh, {len(stale)} stale, {len(tickers) - len(published)} missing "
+    print(f"\n{len(fresh)} fresh, {len(carried)} carried, {len(stale)} stale, {len(tickers) - len(published)} missing "
           f"of {len(tickers)} in {time.time() - started:.0f}s -> {OUT}")
     if errors:
         print("errors:", " ".join(errors))

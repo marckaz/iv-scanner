@@ -236,7 +236,7 @@ async function detectMode() {
   m.className = "mode " + state.mode;
   m.textContent = state.mode === "live" ? "LIVE" : "SNAPSHOT";
   m.title = state.mode === "live" ? "Running against the local engine: any ticker works." :
-    "Hosted snapshot of a fixed watchlist, refreshed on a schedule. Run locally for any ticker.";
+    "Hosted snapshot of 1,100+ tickers (S&P 500, MidCap 400, popular options names, ETFs), refreshed on a schedule. Run locally for any ticker.";
 }
 function fetchTicker(t) {
   if (state.mode === "live") return getJSON("api/iv?t=" + encodeURIComponent(t));

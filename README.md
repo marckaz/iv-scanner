@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://marckaz.github.io/iv-scanner/"><img src="https://img.shields.io/badge/%E2%96%B6%20OPEN%20THE%20TERMINAL-marckaz.github.io-ffb000?style=for-the-badge&labelColor=0b0f14" alt="Open the live terminal"></a>
   <a href="https://github.com/marckaz/iv-scanner/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/marckaz/iv-scanner/pages.yml?style=for-the-badge&label=snapshot&labelColor=0b0f14" alt="Snapshot build status"></a>
-  <img src="https://img.shields.io/badge/watchlist-180%2B%20tickers-3fd0ff?style=for-the-badge&labelColor=0b0f14" alt="180+ tickers">
+  <img src="https://img.shields.io/badge/tickers-1%2C100%2B-3fd0ff?style=for-the-badge&labelColor=0b0f14" alt="1,100+ tickers">
   <img src="https://img.shields.io/badge/python-3.12-d6dbe1?style=for-the-badge&labelColor=0b0f14&logo=python&logoColor=d6dbe1" alt="Python 3.12">
 </p>
 
@@ -15,11 +15,11 @@ An implied volatility terminal. Type a ticker and get IV, where the options say 
 for 1 day to 6 months), a direction lean, the vol surface, the term structure, the earnings move, and a trade builder that picks
 strikes by delta. The only price line on the screen is the last 3 months leading into the options-implied range.
 
-**[Open it in your browser →](https://marckaz.github.io/iv-scanner/)** It's a hosted snapshot of 180+ tickers, refreshed every 30 minutes during market hours, with nothing to install.
+**[Open it in your browser →](https://marckaz.github.io/iv-scanner/)** It's a hosted snapshot of 1,100+ tickers (the whole S&P 500 and MidCap 400, plus popular options names and ETFs), with nothing to install.
 
 ![Snapshot view: quote board, term structure, vol cone, smile, delta surface and trade builder](docs/snapshot.png)
 
-![Scanner view: 180+ tickers sortable by IV, IV/HV, skew, term slope and vol signal](docs/scanner.png)
+![Scanner view: 1,100+ tickers sortable by IV, IV/HV, skew, term slope and vol signal](docs/scanner.png)
 
 ## What's on the screen
 
@@ -83,7 +83,11 @@ IV Rank needs IV history, which free data doesn't provide, so the app logs one r
 ## Two ways to run it
 
 **Hosted (nothing to install):** https://marckaz.github.io/iv-scanner/
-A GitHub Action runs the engine over `watchlist.txt` (180+ tickers in 15 groups: indexes, sectors, macro, mega caps, semis, software, high IV and more) every 30 minutes during market hours and publishes the result to GitHub Pages. The hosted scanner has group filters and a search box.
+A GitHub Action runs the engine every 30 minutes during market hours and publishes the result to GitHub Pages:
+- **`watchlist.txt`** (180 core tickers in 15 groups: indexes, sectors, macro, mega caps, semis, software, high IV and more) refreshes on every run.
+- **`universe.txt`** (about 1,000 more: the S&P 500, the S&P MidCap 400, popular options names and ETFs) refreshes a quarter at a time, so each of those tickers is at most about 2 hours old. All of them refresh after the close.
+
+Free Yahoo data gets rate-limited if you pull too much at once, which is why the bigger set rotates. The hosted scanner has group filters and a search box.
 It covers the watchlist tickers only. Edit `watchlist.txt` to change them.
 
 **Local (any ticker, live):**
@@ -103,7 +107,8 @@ On Windows you can double-click `start.bat` instead.
 | `iv_engine.py` | Data, IV solver, delta surface, term structure, vol cone, event move, VIX regime, IV history, signal |
 | `iv.py` | Local web server (`/api/iv`, `/api/market`) and terminal mode |
 | `index.html` | The terminal UI, with no build step. It uses the local API when available and the static snapshot otherwise |
-| `build_static.py` | Builds the hosted snapshot (`site/`) from `watchlist.txt` |
+| `build_static.py` | Builds the hosted snapshot (`site/`) from `watchlist.txt` and `universe.txt` |
+| `watchlist.txt` / `universe.txt` | Hosted tickers: 180 core (refreshed every run) plus about 1,000 more (refreshed in rotation) |
 | `.github/workflows/pages.yml` | Scheduled build and deploy to GitHub Pages |
 
 v1 (the simpler single-ticker version) is tagged [`v1.0`](https://github.com/marckaz/iv-scanner/tree/v1.0).

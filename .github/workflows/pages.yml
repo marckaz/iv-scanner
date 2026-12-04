@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -38,7 +38,8 @@ jobs:
           key: iv-history-${{ github.run_id }}
           restore-keys: iv-history-
 
-      - run: python build_static.py
+      # quarter of the universe per run; everything after the close or when run by hand
+      - run: python build_static.py ${{ (github.event.schedule == '15 22 * * 1-5' || github.event_name == 'workflow_dispatch') && '--all' || '' }}
 
       - uses: actions/cache/save@v4
         if: always()
